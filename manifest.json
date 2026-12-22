@@ -1,0 +1,129 @@
+{
+  "accent": "coral",
+  "artifacts": {
+    "tier": "internal"
+  },
+  "collections": {
+    "categories": {
+      "name": {
+        "optional": false,
+        "type": "string"
+      }
+    },
+    "chartPrefs": {
+      "chartKind": {
+        "optional": false,
+        "type": "string"
+      },
+      "cumulative": {
+        "optional": false,
+        "type": "boolean"
+      },
+      "dateFilter": {
+        "optional": true,
+        "type": "string"
+      }
+    },
+    "products": {
+      "category": {
+        "optional": true,
+        "type": "string"
+      },
+      "name": {
+        "optional": false,
+        "type": "string"
+      },
+      "optionsEnabled": {
+        "optional": true,
+        "type": "boolean"
+      },
+      "optionsJson": {
+        "optional": true,
+        "type": "string"
+      },
+      "price": {
+        "optional": false,
+        "type": "number"
+      }
+    },
+    "sales": {
+      "cashier": {
+        "optional": false,
+        "type": "string"
+      },
+      "createdAt": {
+        "optional": false,
+        "type": "string"
+      },
+      "itemCount": {
+        "optional": false,
+        "type": "number"
+      },
+      "itemsJson": {
+        "optional": false,
+        "type": "string"
+      },
+      "itemsSummary": {
+        "optional": false,
+        "type": "string"
+      },
+      "orderNumber": {
+        "optional": false,
+        "type": "number"
+      },
+      "total": {
+        "optional": false,
+        "type": "number"
+      }
+    },
+    "settings": {
+      "currency": {
+        "optional": true,
+        "type": "string"
+      },
+      "fpsEnabled": {
+        "optional": false,
+        "type": "boolean"
+      },
+      "fpsId": {
+        "optional": false,
+        "type": "string"
+      },
+      "hideAllCategory": {
+        "optional": true,
+        "type": "boolean"
+      }
+    },
+    "styling": {
+      "backgroundColor": {
+        "optional": false,
+        "type": "string"
+      },
+      "brandName": {
+        "optional": false,
+        "type": "string"
+      },
+      "headerColor": {
+        "optional": true,
+        "type": "string"
+      },
+      "logoDataUrl": {
+        "optional": true,
+        "type": "string"
+      },
+      "logoMode": {
+        "optional": false,
+        "type": "string"
+      },
+      "textColor": {
+        "optional": false,
+        "type": "string"
+      }
+    }
+  },
+  "liveCursor": false,
+  "personalCollections": [
+    "chartPrefs"
+  ],
+  "protocol": 1
+}

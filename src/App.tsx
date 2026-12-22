@@ -1,0 +1,666 @@
+import { useApp, useCollection, useSurfaceColor } from "@goodwork/app-sdk";
+import "./theme.css";
+import { AppFrame } from "@goodwork/ui/components/app-frame";
+import { Button } from "@goodwork/ui/components/button";
+import { Choice } from "@goodwork/ui/components/choice";
+import { Notice } from "@goodwork/ui/components/notice";
+import { Row } from "@goodwork/ui/components/row";
+import { Stack } from "@goodwork/ui/components/stack";
+import { Text } from "@goodwork/ui/components/text";
+import { History, Settings, ShoppingBag, SquarePen } from "lucide-react";
+import { useEffect, useState } from "react";
+import type { ReactNode } from "react";
+
+import { EditItemsPanel } from "./components/EditItemsPanel";
+import type { MenuImportMode } from "./components/EditItemsPanel";
+import { HistoryPanel } from "./components/HistoryPanel";
+import type { SalesImportMode } from "./components/HistoryPanel";
+import { OrderPanel } from "./components/OrderPanel";
+import { SettingsPanel } from "./components/SettingsPanel";
+import { BRAND_LOGO_SRC } from "./logo-data";
+import {
+  PAYMENT_SETTINGS_ID,
+  STYLING_RECORD_ID,
+  buildOrderLines,
+  buildSaleLineFields,
+  calculateItemCount,
+  formatMoney,
+  getMoveAnchor,
+  getNextOrderNumber,
+  makeOrderLineKey,
+  parseCategories,
+  parsePaymentSettings,
+  parseProducts,
+  parseRegisterSettings,
+  parseSales,
+  parseStylingSettings,
+  serializeProductOptions,
+} from "./pos-logic";
+import type {
+  Category,
+  ImportedMenuItem,
+  ImportedSale,
+  OrderLine,
+  PaymentSettings,
+  ProductOption,
+  RegisterSettings,
+  StylingSettings,
+} from "./pos-logic";
+import { getContrastTextColor } from "./styling-core.js";
+
+type PanelId = "order" | "edit" | "history" | "settings";
+
+function useCompactHeader(): boolean {
+  const [compact, setCompact] = useState<boolean>(() => {
+    if (
+      typeof window === "undefined" ||
+      typeof window.matchMedia !== "function"
+    ) {
+      return false;
+    }
+    return window.matchMedia("(max-width: 679px)").matches;
+  });
+
+  useEffect(() => {
+    if (
+      typeof window === "undefined" ||
+      typeof window.matchMedia !== "function"
+    ) {
+      return;
+    }
+    const mq = window.matchMedia("(max-width: 679px)");
+    setCompact(mq.matches);
+    const onChange = (event: MediaQueryListEvent) => {
+      setCompact(event.matches);
+    };
+    mq.addEventListener("change", onChange);
+    return () => {
+      mq.removeEventListener("change", onChange);
+    };
+  }, []);
+
+  return compact;
+}
+
+export default function App() {
+  const app = useApp();
+  const categoriesCollection = useCollection("categories");
+  const productsCollection = useCollection("products");
+  const salesCollection = useCollection("sales");
+  const settingsCollection = useCollection("settings");
+  const stylingCollection = useCollection("styling");
+
+  const categories = parseCategories(categoriesCollection.items);
+  const products = parseProducts(productsCollection.items);
+  const sales = parseSales(salesCollection.items);
+  const paymentSettings = parsePaymentSettings(settingsCollection.items);
+  const registerSettings = parseRegisterSettings(settingsCollection.items);
+  const stylingSettings = parseStylingSettings(stylingCollection.items);
+
+  useSurfaceColor(stylingSettings.backgroundColor);
+
+  useEffect(() => {
+    const root = document.documentElement.style;
+    root.setProperty("--pos-bg", stylingSettings.backgroundColor);
+    root.setProperty("--pos-fg", stylingSettings.textColor);
+    root.setProperty(
+      "--pos-on-fg",
+      getContrastTextColor(stylingSettings.textColor)
+    );
+    if (stylingSettings.headerColor !== "") {
+      root.setProperty("--pos-header-bg", stylingSettings.headerColor);
+    } else {
+      root.setProperty(
+        "--pos-header-bg",
+        `color-mix(in srgb, ${stylingSettings.backgroundColor} 52%, #ffffff)`
+      );
+    }
+  }, [
+    stylingSettings.backgroundColor,
+    stylingSettings.headerColor,
+    stylingSettings.textColor,
+  ]);
+
+  const compactHeader = useCompactHeader();
+  const [activePanel, setActivePanel] = useState<PanelId>("order");
+  const [quantities, setQuantities] = useState<Record<string, number>>({});
+  const [submittingSale, setSubmittingSale] = useState(false);
+  const [orderFeedback, setOrderFeedback] = useState<{
+    tone: "success" | "error";
+    message: string;
+    sale?: {
+      orderNumber: number;
+      total: number;
+      itemCount: number;
+    };
+  } | null>(null);
+
+  const canWrite = app.role === "editor" && app.connection === "connected";
+
+  function handleAddUnit(productId: string, optionId?: string) {
+    setOrderFeedback(null);
+    const key = makeOrderLineKey(productId, optionId ?? "");
+    setQuantities((current) => ({
+      ...current,
+      [key]: (current[key] ?? 0) + 1,
+    }));
+  }
+
+  function handleSetLineQuantity(lineKey: string, nextQty: number) {
+    setOrderFeedback(null);
+    setQuantities((current) => {
+      const updated = { ...current };
+      if (nextQty <= 0) {
+        delete updated[lineKey];
+      } else {
+        updated[lineKey] = nextQty;
+      }
+      return updated;
+    });
+  }
+
+  function handleClearOrder() {
+    setQuantities({});
+    setOrderFeedback(null);
+  }
+
+  async function handleCompleteSale() {
+    if (!canWrite || submittingSale) {
+      return;
+    }
+    const lines = buildOrderLines(products, quantities);
+    if (lines.length === 0) {
+      return;
+    }
+    const orderNumber = getNextOrderNumber(sales);
+    const lineFields = buildSaleLineFields(lines);
+    const saleId = crypto.randomUUID();
+
+    setSubmittingSale(true);
+    setOrderFeedback(null);
+    try {
+      await salesCollection.put(saleId, {
+        cashier: app.user.name || "Cashier",
+        createdAt: new Date().toISOString(),
+        orderNumber,
+        ...lineFields,
+      });
+      setQuantities({});
+      setOrderFeedback({
+        message: `Sale #${String(orderNumber)} recorded — ${formatMoney(lineFields.total, registerSettings.currency)}.`,
+        sale: {
+          itemCount: lineFields.itemCount,
+          orderNumber,
+          total: lineFields.total,
+        },
+        tone: "success",
+      });
+    } catch (error) {
+      setOrderFeedback({
+        message:
+          error instanceof Error
+            ? error.message
+            : "Could not record the sale. Check your connection and try again.",
+        tone: "error",
+      });
+    } finally {
+      setSubmittingSale(false);
+    }
+  }
+
+  async function handleAddCategory(name: string) {
+    await categoriesCollection.put(crypto.randomUUID(), { name });
+  }
+
+  async function handleRemoveCategory(category: Category) {
+    await categoriesCollection.remove(category.id);
+    const affected = products.filter(
+      (product) => product.category === category.name
+    );
+    for (const product of affected) {
+      await productsCollection.put(product.id, { category: "" });
+    }
+  }
+
+  async function handleAddProduct(
+    name: string,
+    price: number,
+    category: string,
+    optionsEnabled: boolean,
+    options: readonly ProductOption[]
+  ) {
+    await productsCollection.put(crypto.randomUUID(), {
+      category,
+      name,
+      optionsEnabled,
+      optionsJson: serializeProductOptions(options),
+      price,
+    });
+  }
+
+  async function handleUpdateProduct(
+    id: string,
+    name: string,
+    price: number,
+    category: string,
+    optionsEnabled: boolean,
+    options: readonly ProductOption[]
+  ) {
+    await productsCollection.put(id, {
+      category,
+      name,
+      optionsEnabled,
+      optionsJson: serializeProductOptions(options),
+      price,
+    });
+  }
+
+  async function handleRemoveProduct(id: string) {
+    await productsCollection.remove(id);
+    setQuantities((current) => {
+      const prefix = `${id}::`;
+      const keysToRemove = Object.keys(current).filter(
+        (key) => key === id || key.startsWith(prefix)
+      );
+      if (keysToRemove.length === 0) {
+        return current;
+      }
+      const updated = { ...current };
+      for (const key of keysToRemove) {
+        delete updated[key];
+      }
+      return updated;
+    });
+  }
+
+  async function handleMoveProduct(index: number, direction: "up" | "down") {
+    const ids = products.map((item) => item.id);
+    const targetId = ids[index];
+    if (targetId === undefined) {
+      return;
+    }
+    const { moved, afterId } = getMoveAnchor(ids, index, direction);
+    if (!moved) {
+      return;
+    }
+    await productsCollection.move(targetId, afterId);
+  }
+
+  async function handleImportMenu(
+    items: readonly ImportedMenuItem[],
+    mode: MenuImportMode
+  ): Promise<{ itemsImported: number; categoriesAdded: number }> {
+    const knownCategories = new Map<string, string>();
+    if (mode === "replace") {
+      for (const product of products) {
+        await productsCollection.remove(product.id);
+      }
+      for (const category of categories) {
+        await categoriesCollection.remove(category.id);
+      }
+      setQuantities({});
+    } else {
+      for (const category of categories) {
+        knownCategories.set(category.name.toLowerCase(), category.name);
+      }
+    }
+
+    let categoriesAdded = 0;
+    for (const item of items) {
+      if (item.category === "") {
+        continue;
+      }
+      const key = item.category.toLowerCase();
+      if (!knownCategories.has(key)) {
+        await categoriesCollection.put(crypto.randomUUID(), {
+          name: item.category,
+        });
+        knownCategories.set(key, item.category);
+        categoriesAdded += 1;
+      }
+    }
+
+    let itemsImported = 0;
+    for (const item of items) {
+      const canonicalCategory =
+        item.category === ""
+          ? ""
+          : (knownCategories.get(item.category.toLowerCase()) ?? item.category);
+      await productsCollection.put(crypto.randomUUID(), {
+        category: canonicalCategory,
+        name: item.name,
+        optionsEnabled: item.optionsEnabled,
+        optionsJson: serializeProductOptions(item.options),
+        price: item.price,
+      });
+      itemsImported += 1;
+    }
+
+    return { categoriesAdded, itemsImported };
+  }
+
+  async function handleUpdateSale(
+    saleId: string,
+    lines: readonly OrderLine[]
+  ) {
+    const lineFields = buildSaleLineFields(lines);
+    await salesCollection.put(saleId, lineFields);
+  }
+
+  async function handleDeleteSale(saleId: string) {
+    await salesCollection.remove(saleId);
+  }
+
+  async function handleClearAllSales(): Promise<number> {
+    const idsToRemove = sales.map((sale) => sale.id);
+    let removed = 0;
+    for (const id of idsToRemove) {
+      await salesCollection.remove(id);
+      removed += 1;
+    }
+    return removed;
+  }
+
+  async function handleImportSales(
+    records: readonly ImportedSale[],
+    mode: SalesImportMode
+  ): Promise<number> {
+    let nextOrder = 1;
+    if (mode === "replace") {
+      for (const existing of sales) {
+        await salesCollection.remove(existing.id);
+      }
+    } else {
+      nextOrder = getNextOrderNumber(sales);
+    }
+
+    let imported = 0;
+    for (const record of records) {
+      const orderNumber =
+        record.orderNumber !== null && record.orderNumber > 0
+          ? record.orderNumber
+          : nextOrder;
+      if (orderNumber >= nextOrder) {
+        nextOrder = orderNumber + 1;
+      }
+      await salesCollection.put(crypto.randomUUID(), {
+        cashier: record.cashier,
+        createdAt: record.createdAt,
+        itemCount: record.itemCount,
+        itemsJson: record.itemsJson,
+        itemsSummary: record.itemsSummary,
+        orderNumber,
+        total: record.total,
+      });
+      imported += 1;
+    }
+    return imported;
+  }
+
+  async function handleSavePaymentSettings(next: PaymentSettings) {
+    await settingsCollection.put(PAYMENT_SETTINGS_ID, {
+      currency: registerSettings.currency,
+      fpsEnabled: next.fpsEnabled,
+      fpsId: next.fpsId.trim(),
+      hideAllCategory: registerSettings.hideAllCategory,
+    });
+  }
+
+  async function handleSaveRegisterSettings(next: RegisterSettings) {
+    await settingsCollection.put(PAYMENT_SETTINGS_ID, {
+      currency: next.currency,
+      fpsEnabled: paymentSettings.fpsEnabled,
+      fpsId: paymentSettings.fpsId,
+      hideAllCategory: next.hideAllCategory,
+    });
+  }
+
+  async function handleSaveStylingSettings(next: StylingSettings) {
+    await stylingCollection.put(STYLING_RECORD_ID, {
+      backgroundColor: next.backgroundColor,
+      brandName: next.brandName,
+      headerColor: next.headerColor,
+      logoDataUrl: next.logoMode === "custom" ? next.logoDataUrl : "",
+      logoMode: next.logoMode,
+      textColor: next.textColor,
+    });
+  }
+
+  const activeOrderUnits = calculateItemCount(
+    buildOrderLines(products, quantities)
+  );
+
+  const panelOptions = [
+    {
+      label:
+        activeOrderUnits > 0
+          ? `Order (${String(activeOrderUnits)})`
+          : "Order",
+      value: "order",
+    },
+    { label: "Edit items", value: "edit" },
+    {
+      label:
+        sales.length > 0 ? `History (${String(sales.length)})` : "History",
+      value: "history",
+    },
+    { label: "Settings", value: "settings" },
+  ];
+
+  const compactPanelTabs: readonly {
+    value: PanelId;
+    label: string;
+    badge?: number;
+    icon: ReactNode;
+  }[] = [
+    {
+      badge: activeOrderUnits > 0 ? activeOrderUnits : undefined,
+      icon: <ShoppingBag className="size-4" aria-hidden="true" />,
+      label:
+        activeOrderUnits > 0
+          ? `Order (${String(activeOrderUnits)})`
+          : "Order",
+      value: "order",
+    },
+    {
+      icon: <SquarePen className="size-4" aria-hidden="true" />,
+      label: "Edit items",
+      value: "edit",
+    },
+    {
+      icon: <History className="size-4" aria-hidden="true" />,
+      label:
+        sales.length > 0 ? `History (${String(sales.length)})` : "History",
+      value: "history",
+    },
+    {
+      icon: <Settings className="size-4" aria-hidden="true" />,
+      label: "Settings",
+      value: "settings",
+    },
+  ];
+
+  return (
+    <AppFrame
+      layout={{
+        aside: null,
+        body: { center: false, padded: false, scroll: true },
+        fit: true,
+      }}
+      header={
+        <Row
+          justify="between"
+          align="center"
+          gap={2}
+          wrap={false}
+          className="mx-auto w-full max-w-5xl"
+        >
+          <Row align="center" gap={2} wrap={false} className="min-w-0 flex-1">
+            {stylingSettings.logoMode === "default" ? (
+              <img
+                src={BRAND_LOGO_SRC}
+                alt={stylingSettings.brandName}
+                width={480}
+                height={135}
+                className="h-8 w-auto max-w-full shrink-0 object-contain select-none sm:h-11"
+              />
+            ) : stylingSettings.logoMode === "custom" &&
+              stylingSettings.logoDataUrl !== "" ? (
+              <img
+                src={stylingSettings.logoDataUrl}
+                alt={stylingSettings.brandName}
+                className="h-8 w-auto max-w-36 shrink-0 object-contain select-none sm:h-11 sm:max-w-52"
+              />
+            ) : (
+              <Text as="h1" size="base" weight="semibold" truncate>
+                {stylingSettings.brandName}
+              </Text>
+            )}
+          </Row>
+
+          <Row align="center" gap={2} wrap={false} className="shrink-0">
+            {!compactHeader ? (
+              <Notice
+                layout="connection"
+                connection={app.connection}
+                accessRole={app.role}
+              />
+            ) : null}
+
+            {compactHeader ? (
+              <Row
+                role="group"
+                aria-label="POS panels"
+                align="center"
+                gap={0}
+                wrap={false}
+                className="border-border bg-muted/60 shrink-0 rounded-full border p-0.5"
+              >
+                {compactPanelTabs.map((tab) => {
+                  const isActive = activePanel === tab.value;
+                  return (
+                    <Button
+                      key={tab.value}
+                      type="button"
+                      aria-pressed={isActive}
+                      aria-label={tab.label}
+                      title={tab.label}
+                      variant="ghost"
+                      size="sm"
+                      className={
+                        isActive
+                          ? "bg-card text-foreground hover:bg-card h-8 min-w-8 gap-1 rounded-full px-2 shadow-xs"
+                          : "text-muted-foreground h-8 min-w-8 gap-1 rounded-full px-2"
+                      }
+                      onClick={() => setActivePanel(tab.value)}
+                    >
+                      {tab.icon}
+                      {tab.badge !== undefined ? (
+                        <Text
+                          as="span"
+                          size="xs"
+                          font="mono"
+                          weight="semibold"
+                        >
+                          {tab.badge}
+                        </Text>
+                      ) : null}
+                    </Button>
+                  );
+                })}
+              </Row>
+            ) : (
+              <Choice
+                inline
+                presentation="tabs"
+                label="POS panels"
+                className="gap-0 [&_[data-slot=tabs-content]]:hidden"
+                options={panelOptions}
+                value={activePanel}
+                onValueChange={(next) => {
+                  if (
+                    next === "order" ||
+                    next === "edit" ||
+                    next === "history" ||
+                    next === "settings"
+                  ) {
+                    setActivePanel(next);
+                  }
+                }}
+              />
+            )}
+          </Row>
+        </Row>
+      }
+      body={
+        <Stack grow className="mx-auto w-full max-w-5xl">
+          {activePanel === "order" ? (
+            <OrderPanel
+              products={products}
+              categories={categories}
+              quantities={quantities}
+              paymentSettings={paymentSettings}
+              registerSettings={registerSettings}
+              canWrite={canWrite}
+              submitting={submittingSale}
+              feedback={orderFeedback}
+              onAddUnit={handleAddUnit}
+              onSetLineQuantity={handleSetLineQuantity}
+              onClearOrder={handleClearOrder}
+              onCompleteSale={() => {
+                void handleCompleteSale();
+              }}
+              onOpenEdit={() => setActivePanel("edit")}
+              onOpenSettings={() => setActivePanel("settings")}
+            />
+          ) : null}
+
+          {activePanel === "edit" ? (
+            <EditItemsPanel
+              products={products}
+              categories={categories}
+              currency={registerSettings.currency}
+              canWrite={canWrite}
+              onAddCategory={handleAddCategory}
+              onRemoveCategory={handleRemoveCategory}
+              onAddProduct={handleAddProduct}
+              onUpdateProduct={handleUpdateProduct}
+              onRemoveProduct={handleRemoveProduct}
+              onMoveProduct={handleMoveProduct}
+              onImportMenu={handleImportMenu}
+            />
+          ) : null}
+
+          {activePanel === "history" ? (
+            <HistoryPanel
+              sales={sales}
+              products={products}
+              currency={registerSettings.currency}
+              paymentSettings={paymentSettings}
+              defaultCashier={app.user.name || "Cashier"}
+              canWrite={canWrite}
+              onOpenOrder={() => setActivePanel("order")}
+              onOpenSettings={() => setActivePanel("settings")}
+              onUpdateSale={handleUpdateSale}
+              onDeleteSale={handleDeleteSale}
+              onClearAllSales={handleClearAllSales}
+              onImportSales={handleImportSales}
+            />
+          ) : null}
+
+          {activePanel === "settings" ? (
+            <SettingsPanel
+              paymentSettings={paymentSettings}
+              registerSettings={registerSettings}
+              stylingSettings={stylingSettings}
+              canWrite={canWrite}
+              onSavePaymentSettings={handleSavePaymentSettings}
+              onSaveRegisterSettings={handleSaveRegisterSettings}
+              onSaveStylingSettings={handleSaveStylingSettings}
+            />
+          ) : null}
+        </Stack>
+      }
+    />
+  );
+}

@@ -1,0 +1,88 @@
+:root {
+  --pos-bg: #b3e5fc;
+  --pos-fg: #c2121f;
+  --pos-header-bg: color-mix(in srgb, var(--pos-bg) 52%, #ffffff);
+  --pos-on-fg: #ffffff;
+}
+
+:root,
+.light,
+.dark,
+body,
+#root,
+[data-slot="app-frame"] {
+  --background: var(--pos-bg);
+  --foreground: var(--pos-fg);
+  --card: color-mix(in srgb, var(--pos-bg) 55%, #ffffff);
+  --card-foreground: var(--pos-fg);
+  --popover: color-mix(in srgb, var(--pos-bg) 40%, #ffffff);
+  --popover-foreground: var(--pos-fg);
+  --raised: color-mix(in srgb, var(--pos-bg) 30%, #ffffff);
+  --sunken: color-mix(in srgb, var(--pos-bg) 90%, #000000);
+  --primary: var(--pos-fg);
+  --primary-hover: color-mix(in srgb, var(--pos-fg) 86%, #000000);
+  --primary-pressed: color-mix(in srgb, var(--pos-fg) 76%, #000000);
+  --primary-foreground: var(--pos-on-fg);
+  --secondary: color-mix(in srgb, var(--pos-bg) 60%, #ffffff);
+  --secondary-hover: color-mix(in srgb, var(--pos-bg) 42%, #ffffff);
+  --secondary-pressed: color-mix(in srgb, var(--pos-bg) 30%, #ffffff);
+  --secondary-foreground: var(--pos-fg);
+  --muted: color-mix(in srgb, var(--pos-bg) 72%, #ffffff);
+  --muted-foreground: color-mix(in srgb, var(--pos-fg) 82%, var(--pos-bg));
+  --subtle-foreground: color-mix(in srgb, var(--pos-fg) 74%, var(--pos-bg));
+  --accent: color-mix(in srgb, var(--pos-fg) 9%, transparent);
+  --accent-hover: color-mix(in srgb, var(--pos-fg) 15%, transparent);
+  --accent-pressed: color-mix(in srgb, var(--pos-fg) 20%, transparent);
+  --accent-foreground: var(--pos-fg);
+  --border: color-mix(in srgb, var(--pos-fg) 32%, transparent);
+  --border-muted: color-mix(in srgb, var(--pos-fg) 20%, transparent);
+  --input: color-mix(in srgb, var(--pos-fg) 38%, transparent);
+  --ring: var(--pos-fg);
+  --app-accent: var(--pos-fg);
+  --app-accent-hover: color-mix(in srgb, var(--pos-fg) 86%, #000000);
+  --app-accent-pressed: color-mix(in srgb, var(--pos-fg) 76%, #000000);
+  --app-accent-foreground: var(--pos-on-fg);
+  --app-accent-surface: color-mix(in srgb, var(--pos-fg) 12%, var(--pos-bg));
+  --app-accent-border: color-mix(in srgb, var(--pos-fg) 48%, transparent);
+  --app-accent-text: var(--pos-fg);
+  --disabled: color-mix(in srgb, var(--pos-bg) 78%, #ffffff);
+  --disabled-foreground: color-mix(in srgb, var(--pos-fg) 48%, transparent);
+}
+
+html,
+body,
+#root,
+[data-slot="app-frame"] {
+  background-color: var(--background);
+  color: var(--foreground);
+}
+
+[data-slot="app-frame-header"] {
+  background-color: var(--pos-header-bg);
+  border-bottom: 1.5px solid color-mix(in srgb, var(--pos-fg) 28%, transparent);
+  padding-block: 0.75rem;
+}
+
+[data-slot="app-frame-header"] [data-slot="tabs-list"] {
+  background-color: color-mix(in srgb, var(--pos-bg) 72%, #ffffff);
+  border: 1px solid color-mix(in srgb, var(--pos-fg) 22%, transparent);
+  border-radius: 9999px;
+  padding: 3px;
+}
+
+[data-slot="app-frame-header"] [data-slot="tabs-trigger"] {
+  border-radius: 9999px;
+  padding-inline: 0.65rem;
+}
+
+@media (min-width: 640px) {
+  [data-slot="app-frame-header"] [data-slot="tabs-trigger"] {
+    padding-inline: 0.875rem;
+  }
+}
+
+[data-slot="app-frame-header"] [data-slot="tabs-trigger"][data-active] {
+  background-color: color-mix(in srgb, #ffffff 90%, var(--pos-bg));
+  border-color: color-mix(in srgb, var(--pos-fg) 26%, transparent);
+  color: var(--pos-fg);
+}
