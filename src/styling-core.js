@@ -1,6 +1,6 @@
 export const DEFAULT_STYLING = Object.freeze({
   backgroundColor: "#b3e5fc",
-  brandName: "Sample Tea House",
+  brandName: "Simple POS",
   headerColor: "",
   logoDataUrl: "",
   logoMode: "default",

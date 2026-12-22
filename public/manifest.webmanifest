@@ -1,0 +1,17 @@
+{
+  "name": "Simple POS",
+  "short_name": "POS",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#b3e5fc",
+  "theme_color": "#b3e5fc",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

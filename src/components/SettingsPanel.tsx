@@ -875,7 +875,7 @@ export function SettingsPanel({
                     <Input
                       {...field}
                       kind="text"
-                      placeholder="Sample Tea House"
+                      placeholder="Simple POS"
                       value={brandDraft}
                       disabled={!canWrite || savingStyling}
                       onChange={(event) => {
