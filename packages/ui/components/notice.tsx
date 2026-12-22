@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { cn } from "../cn";
 
 type NoticeProps = {
   tone?: "status" | "info" | "error" | "warning" | "success";
@@ -14,10 +15,10 @@ type NoticeProps = {
 
 const TONES: Record<string, string> = {
   status: "bg-secondary text-secondary-foreground",
-  info: "bg-secondary text-secondary-foreground",
-  error: "bg-red-100 text-red-800",
-  warning: "bg-amber-100 text-amber-800",
-  success: "bg-green-100 text-green-800",
+  info: "bg-info-surface text-info-foreground",
+  error: "bg-danger-surface text-danger-foreground",
+  warning: "bg-warning-surface text-warning-foreground",
+  success: "bg-success-surface text-success-foreground",
 };
 
 export function Notice({
@@ -27,15 +28,14 @@ export function Notice({
   body,
   actions,
   connection,
-  className = "",
+  className,
   children,
 }: NoticeProps) {
-  // Connection indicator: silent when connected (renders only when offline).
   if (layout === "connection") {
     if (connection === "connected") return null;
     return (
       <span
-        className="inline-flex items-center rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-medium text-amber-800"
+        className="inline-flex items-center rounded-full bg-warning-surface px-2.5 py-0.5 text-xs font-medium text-warning-foreground"
         role="status"
       >
         {connection === "connecting" ? "Connecting…" : "Offline"}
@@ -43,22 +43,21 @@ export function Notice({
     );
   }
 
-  const classes =
-    layout === "inline"
-      ? `inline-flex items-center gap-2 rounded-md px-2.5 py-1.5 text-sm ${TONES[tone] ?? TONES.status}`
-      : `rounded-md px-3 py-2.5 text-sm ${TONES[tone] ?? TONES.status}`;
-
   if (layout === "empty") {
     return (
       <div
-        className={`rounded-lg border border-dashed border-border-muted p-6 text-center ${className}`.trim()}
+        data-slot="notice"
+        className={cn(
+          "flex flex-1 flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-border-muted p-6 text-center",
+          className
+        )}
         {...(tone === "error" ? { role: "alert" } : { "aria-live": "polite" })}
       >
-        {title ? <div className="font-medium">{title}</div> : null}
-        {body ? <div className="mt-1 text-sm">{body}</div> : null}
+        {title ? <div className="font-medium text-foreground">{title}</div> : null}
+        {body ? <div className="text-sm text-muted-foreground">{body}</div> : null}
         {children}
         {actions ? (
-          <div className="mt-3 flex justify-center gap-2">{actions}</div>
+          <div className="mt-1 flex flex-wrap justify-center gap-2">{actions}</div>
         ) : null}
       </div>
     );
@@ -66,7 +65,14 @@ export function Notice({
 
   return (
     <div
-      className={`${classes} ${className}`.trim()}
+      data-slot="notice"
+      className={cn(
+        layout === "inline"
+          ? "inline-flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm"
+          : "rounded-lg px-3 py-2.5 text-sm",
+        TONES[tone] ?? TONES.status,
+        className
+      )}
       {...(tone === "error" ? { role: "alert" } : { "aria-live": "polite" })}
     >
       {title ? <div className="font-medium">{title}</div> : null}

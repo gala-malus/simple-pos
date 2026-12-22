@@ -3,6 +3,30 @@
   --pos-fg: #c2121f;
   --pos-header-bg: color-mix(in srgb, var(--pos-bg) 52%, #ffffff);
   --pos-on-fg: #ffffff;
+  --radius: 1rem;
+  --overlay: oklch(0 0 0 / 40%);
+  --ring-subtle: color-mix(in oklch, var(--pos-fg) 25%, transparent);
+  --destructive: oklch(58.6% 0.253 17.585);
+  --destructive-hover: oklch(51.4% 0.222 16.935);
+  --destructive-pressed: oklch(45.5% 0.188 13.697);
+  --destructive-foreground: #ffffff;
+  --danger-surface: oklch(94.1% 0.03 12.58);
+  --danger-foreground: oklch(51.4% 0.222 16.935);
+  --danger-subtle: oklch(96.9% 0.015 12.422);
+  --info: oklch(54.6% 0.245 262.881);
+  --info-surface: oklch(93.2% 0.032 255.585);
+  --info-foreground: oklch(48.8% 0.217 264.376);
+  --success: oklch(62.7% 0.194 149.214);
+  --success-surface: oklch(96.2% 0.044 156.743);
+  --success-foreground: oklch(52.7% 0.154 150.069);
+  --warning: oklch(66.6% 0.179 58.318);
+  --warning-surface: oklch(96.2% 0.059 95.617);
+  --warning-foreground: oklch(55.5% 0.163 48.998);
+  --elevation-chip: 0 1px 2px rgb(24 24 24 / 0.12);
+  --elevation-floating: 0 2px 8px rgb(24 24 24 / 0.1), 0 0 0 0.5px rgb(24 24 24 / 0.08);
+  --elevation-popover: 0 4px 16px rgb(24 24 24 / 0.08), 0 1px 4px rgb(24 24 24 / 0.06);
+  --elevation-surface: 0 8px 24px rgb(24 24 24 / 0.1), 0 1px 4px rgb(24 24 24 / 0.06);
+  --elevation-overlay: 0 16px 40px rgb(24 24 24 / 0.12), 0 4px 12px rgb(24 24 24 / 0.08);
 }
 
 :root,
@@ -85,23 +109,4 @@ body,
   background-color: color-mix(in srgb, #ffffff 90%, var(--pos-bg));
   border-color: color-mix(in srgb, var(--pos-fg) 26%, transparent);
   color: var(--pos-fg);
-}
-
-/* Design-system tokens added for platform parity (issue #1). */
-:root {
-  --radius: 1rem;
-  --overlay: oklch(0 0 0 / 40%);
-  --ring-subtle: color-mix(in srgb, var(--pos-fg) 16%, transparent);
-  --disabled: color-mix(in srgb, var(--pos-bg) 78%, #ffffff);
-  --disabled-foreground: color-mix(in srgb, var(--pos-fg) 48%, transparent);
-  --danger: #dc2626;
-  --danger-foreground: #ffffff;
-  --info: #0369a1;
-  --success: #15803d;
-  --warning: #b45309;
-  --elevation-chip: 0 1px 2px oklch(0 0 0 / 12%);
-  --elevation-surface: 0 1px 3px oklch(0 0 0 / 14%), 0 1px 2px oklch(0 0 0 / 8%);
-  --elevation-popover: 0 4px 16px oklch(0 0 0 / 18%);
-  --elevation-overlay: 0 10px 40px oklch(0 0 0 / 24%);
-  --shadow-surface: var(--elevation-surface);
 }

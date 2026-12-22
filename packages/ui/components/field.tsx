@@ -1,5 +1,6 @@
 import { useId } from "react";
 import type { ReactNode } from "react";
+import { cn } from "../cn";
 
 type FieldProps = {
   label?: ReactNode;
@@ -14,7 +15,7 @@ export function Field({
   hint,
   error,
   control,
-  className = "",
+  className,
   ...rest
 }: FieldProps) {
   const id = useId();
@@ -26,20 +27,20 @@ export function Field({
     "aria-invalid": error ? true : undefined,
   };
   return (
-    <div className={`flex flex-col gap-1.5 ${className}`.trim()} {...rest}>
+    <div className={cn("flex flex-col gap-1.5", className)} {...rest}>
       {label != null ? (
-        <label htmlFor={id} className="text-sm font-medium">
+        <label htmlFor={id} className="text-sm font-medium leading-none">
           {label}
         </label>
       ) : null}
       {control ? control(field) : null}
       {error ? (
-        <div id={`${id}-desc`} role="alert" className="text-xs text-destructive">
+        <div id={`${id}-desc`} role="alert" className="text-xs text-danger-foreground">
           {error}
         </div>
       ) : null}
       {hint ? (
-        <div id={descId ?? `${id}-hint`} className="text-xs" style={{ color: "var(--muted-foreground)" }}>
+        <div id={descId ?? `${id}-hint`} className="text-xs text-muted-foreground">
           {hint}
         </div>
       ) : null}

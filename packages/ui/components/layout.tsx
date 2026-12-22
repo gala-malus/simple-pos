@@ -47,7 +47,7 @@ type CommonProps = {
   className?: string;
   style?: CSSProperties;
   children?: ReactNode;
-};
+} & Record<string, unknown>;
 
 type StackProps = {
   gap?: Gap;
@@ -150,6 +150,7 @@ const GRID_COLS: Record<string, string> = {
 };
 
 function colsKey(cols: GridProps["cols"]): string {
+  if (cols == null) return "1";
   if (typeof cols === "number") return String(cols);
   const base = cols.base ?? 1;
   const sm = cols.sm ?? base;
@@ -165,7 +166,6 @@ const GRID_COL_MAP: Record<string, string> = {
   "2:2:2:2": "grid-cols-2",
   "1:1:2:2": "grid-cols-1 md:grid-cols-2",
   "1:1:3:3": "grid-cols-1 md:grid-cols-3",
-  "1:2:2:2": "grid-cols-1 sm:grid-cols-2",
   "1:2:3:3": "grid-cols-1 sm:grid-cols-3",
   "1:2:2:4": "grid-cols-1 sm:grid-cols-2 lg:grid-cols-4",
   "1:1:2:3": "grid-cols-1 md:grid-cols-2 lg:grid-cols-3",

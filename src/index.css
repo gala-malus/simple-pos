@@ -3,8 +3,8 @@
 /* Map Tailwind semantic utilities onto the theme.css variables.
    `inline` keeps the var() references so runtime theme changes work. */
 @theme inline {
-  --font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: "Geist Mono Variable", ui-monospace, monospace;
+  --font-sans: "Geist Variable", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "Geist Mono Variable", ui-monospace, SFMono-Regular, Menlo, monospace;
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -27,6 +27,7 @@
   --color-subtle-foreground: var(--subtle-foreground);
   --color-accent: var(--accent);
   --color-accent-hover: var(--accent-hover);
+  --color-accent-pressed: var(--accent-pressed);
   --color-accent-foreground: var(--accent-foreground);
   --color-border: var(--border);
   --color-border-muted: var(--border-muted);
@@ -36,8 +37,22 @@
   --color-overlay: var(--overlay);
   --color-disabled: var(--disabled);
   --color-disabled-foreground: var(--disabled-foreground);
-  --color-destructive: #dc2626;
-  --color-destructive-hover: #b91c1c;
+  --color-destructive: var(--destructive);
+  --color-destructive-hover: var(--destructive-hover);
+  --color-destructive-pressed: var(--destructive-pressed);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-danger-surface: var(--danger-surface);
+  --color-danger-foreground: var(--danger-foreground);
+  --color-danger-subtle: var(--danger-subtle);
+  --color-info: var(--info);
+  --color-info-surface: var(--info-surface);
+  --color-info-foreground: var(--info-foreground);
+  --color-success: var(--success);
+  --color-success-surface: var(--success-surface);
+  --color-success-foreground: var(--success-foreground);
+  --color-warning: var(--warning);
+  --color-warning-surface: var(--warning-surface);
+  --color-warning-foreground: var(--warning-foreground);
   --color-app-accent: var(--app-accent);
   --color-app-accent-hover: var(--app-accent-hover);
   --color-app-accent-pressed: var(--app-accent-pressed);
@@ -55,31 +70,33 @@
   --radius-2xl: 24px;
   --radius-pill: 1000px;
 
-  /* Platform type scale (14px base). */
+  /* Exact platform type scale (14px body base). */
   --text-xs: 0.75rem;
-  --text-xs--line-height: 1rem;
-  --text-sm: 0.8rem;
-  --text-sm--line-height: 1.15rem;
-  --text-base: 0.875rem;
-  --text-base--line-height: 1.25rem;
-  --text-lg: 1rem;
-  --text-lg--line-height: 1.4rem;
+  --text-xs--line-height: 1.333;
+  --text-sm: 0.875rem;
+  --text-sm--line-height: 1.4286;
+  --text-base: 1rem;
+  --text-base--line-height: 1.5;
+  --text-lg: 1.125rem;
+  --text-lg--line-height: 1.3333;
   --text-xl: 1.25rem;
-  --text-xl--line-height: 1.75rem;
+  --text-xl--line-height: 1.4;
   --text-2xl: 1.5rem;
-  --text-2xl--line-height: 2rem;
+  --text-2xl--line-height: 1.333;
   --text-3xl: 2rem;
-  --text-3xl--line-height: 2.5rem;
+  --text-3xl--line-height: 1.333;
 
   /* Elevation shadows. */
-  --shadow-chip: 0 1px 2px oklch(0 0 0 / 12%);
-  --shadow-surface: 0 1px 3px oklch(0 0 0 / 14%), 0 1px 2px oklch(0 0 0 / 8%);
-  --shadow-popover: 0 4px 16px oklch(0 0 0 / 18%);
-  --shadow-overlay: 0 10px 40px oklch(0 0 0 / 24%);
-  --shadow-floating: 0 12px 48px oklch(0 0 0 / 28%);
+  --shadow-chip: var(--elevation-chip);
+  --shadow-floating: var(--elevation-floating);
+  --shadow-popover: var(--elevation-popover);
+  --shadow-surface: var(--elevation-surface);
+  --shadow-overlay: var(--elevation-overlay);
 }
 
 html {
+  font-family: var(--font-sans);
+  font-weight: 400;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -88,21 +105,4 @@ body {
   font-family: var(--font-sans);
   font-size: 0.875rem;
   line-height: 1.4286;
-}
-
-/* Standalone (outside header) inline tab bar — Order panel category filter. */
-[data-slot="tabs-list"] {
-  background: var(--muted);
-  border-radius: var(--radius-lg);
-  padding: 3px;
-  min-height: 2rem;
-}
-[data-slot="tabs-list"] [data-slot="tabs-trigger"] {
-  border-radius: var(--radius-md);
-  padding-inline: 0.75rem;
-}
-[data-slot="tabs-list"] [data-slot="tabs-trigger"][data-active] {
-  background: var(--raised);
-  color: var(--foreground);
-  box-shadow: var(--elevation-chip);
 }

@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { cn } from "../cn";
 
 type AppFrameProps = {
   layout?: {
@@ -20,19 +21,21 @@ export function AppFrame({ layout, header, body, children }: AppFrameProps) {
       className={fit ? "flex h-dvh flex-col overflow-hidden" : "flex min-h-dvh flex-col"}
     >
       {header ? (
-        <header data-slot="app-frame-header" className="sticky top-0 z-20">
-          <div className="mx-auto w-full max-w-6xl px-4">{header}</div>
+        <header
+          data-slot="app-frame-header"
+          className="sticky top-0 z-20 flex shrink-0 flex-wrap items-center gap-3 px-4 py-3"
+        >
+          {header}
         </header>
       ) : null}
       <main
-        className={[
-          "flex-1",
-          bodyLayout.scroll ? "overflow-auto" : "overflow-visible",
-          bodyLayout.padded ? "p-4 sm:p-5" : "px-0 py-0",
-          bodyLayout.center ? "mx-auto w-full max-w-6xl" : "w-full",
-        ]
-          .filter(Boolean)
-          .join(" ")}
+        data-slot="app-frame-body"
+        className={cn(
+          "flex min-h-0 flex-1 flex-col",
+          bodyLayout.scroll ? "overflow-y-auto" : "overflow-visible",
+          bodyLayout.padded ? "p-4 sm:p-6" : "p-0",
+          bodyLayout.center ? "mx-auto w-full max-w-6xl" : "w-full"
+        )}
       >
         {body ?? children}
       </main>

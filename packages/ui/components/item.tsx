@@ -1,9 +1,10 @@
 import type { ReactNode } from "react";
+import { cn } from "../cn";
 
 type ItemProps = {
   as?: keyof HTMLElementTagNameMap;
   variant?: "outline" | "row" | "card" | "default";
-  size?: "xs" | "sm" | "md";
+  size?: "xs" | "sm" | "md" | "default";
   title?: ReactNode;
   meta?: ReactNode;
   actions?: ReactNode;
@@ -11,59 +12,98 @@ type ItemProps = {
   children?: ReactNode;
 };
 
-const VARIANTS: Record<string, string> = {
-  outline: "border border-border rounded-lg bg-card",
-  row: "bg-card",
-  card: "rounded-xl bg-card shadow-sm",
-  default: "rounded-lg bg-card",
-};
-
 export function Item({
   as = "div",
-  variant = "default",
-  size = "md",
+  variant = "row",
+  size = "default",
   title,
   meta,
   actions,
-  className = "",
+  className,
   children,
 }: ItemProps) {
   const Tag = as as keyof HTMLElementTagNameMap;
-  const pad = size === "xs" ? "p-2" : size === "sm" ? "p-2.5" : "p-3";
   const listReset = as === "li" ? "list-none" : "";
 
-  // Flat row: content and actions share one flex line (used inside divide lists).
-  if (variant === "row") {
+  if (variant === "card") {
     return (
       <Tag
-        className={`flex items-center justify-between gap-2 ${pad} ${listReset} ${className}`.trim()}
+        data-slot="item"
+        data-variant="card"
+        className={cn(
+          "flex flex-col gap-6 overflow-hidden rounded-xl border border-border bg-card py-6 text-card-foreground transition-colors [&>[data-slot=button]:only-child]:flex-1",
+          listReset,
+          className
+        )}
+      >
+        {title != null || meta != null || actions != null ? (
+          <div className="flex items-center justify-between gap-2 px-4">
+            <div className="flex min-w-0 items-center gap-2">{title}</div>
+            <div className="flex shrink-0 items-center gap-2">
+              {meta}
+              {actions}
+            </div>
+          </div>
+        ) : null}
+        {children}
+      </Tag>
+    );
+  }
+
+  const sizePad =
+    size === "xs"
+      ? "gap-2 px-2.5 py-2"
+      : size === "sm"
+        ? "gap-2.5 px-3 py-2.5"
+        : "gap-3 px-3 py-2.5";
+
+  if (variant === "outline") {
+    return (
+      <Tag
+        data-slot="item"
+        data-variant="outline"
+        className={cn(
+          "inline-flex items-center justify-between rounded-lg border border-border text-sm transition-colors",
+          sizePad,
+          listReset,
+          className
+        )}
       >
         <div className="flex min-w-0 items-center gap-2">
           {title}
           {children}
         </div>
-        <div className="flex shrink-0 items-center gap-2">
-          {meta}
-          {actions}
-        </div>
+        {meta != null || actions != null ? (
+          <div className="flex shrink-0 items-center gap-1.5">
+            {meta}
+            {actions}
+          </div>
+        ) : null}
       </Tag>
     );
   }
 
   return (
     <Tag
-      className={`${VARIANTS[variant] ?? VARIANTS.default} ${pad} ${listReset} ${className}`.trim()}
+      data-slot="item"
+      data-variant="default"
+      className={cn(
+        "flex w-full items-center justify-between text-sm transition-colors",
+        sizePad,
+        listReset,
+        className
+      )}
     >
-      {title != null || meta != null || actions != null ? (
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex min-w-0 items-center gap-2">{title}</div>
-          <div className="flex shrink-0 items-center gap-2">
-            {meta}
-            {actions}
-          </div>
+      <div className="flex min-w-0 flex-1 items-center gap-2">
+        {title}
+        {children}
+      </div>
+      {meta != null || actions != null ? (
+        <div className="flex shrink-0 items-center gap-2">
+          {meta}
+          {actions}
         </div>
       ) : null}
-      {children}
     </Tag>
   );
 }

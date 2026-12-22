@@ -1,4 +1,5 @@
 import type { CSSProperties, ReactNode } from "react";
+import { cn } from "../cn";
 
 type TextProps = {
   as?: keyof HTMLElementTagNameMap;
@@ -11,7 +12,7 @@ type TextProps = {
   textAlign?: CSSProperties["textAlign"];
   className?: string;
   children?: ReactNode;
-};
+} & Record<string, unknown>;
 
 const SIZES: Record<string, string> = {
   xs: "text-xs",
@@ -27,10 +28,10 @@ const WEIGHTS: Record<string, string> = {
   semibold: "font-semibold",
   bold: "font-bold",
 };
-const TONES: Record<string, CSSProperties> = {
-  muted: { color: "var(--muted-foreground)" },
-  subtle: { color: "var(--subtle-foreground)" },
-  primary: { color: "var(--primary)" },
+const TONES: Record<string, string> = {
+  muted: "text-muted-foreground",
+  subtle: "text-subtle-foreground",
+  primary: "text-primary",
 };
 
 export function Text({
@@ -42,25 +43,26 @@ export function Text({
   truncate = false,
   live = false,
   textAlign,
-  className = "",
+  className,
   children,
+  ...rest
 }: TextProps) {
-  const classes = [
-    SIZES[size] ?? SIZES.sm,
-    weight ? WEIGHTS[weight] ?? "" : "",
-    font === "mono" ? "font-mono" : "",
-    truncate ? "truncate" : "",
-    className,
-  ]
-    .filter(Boolean)
-    .join(" ");
-  const style: CSSProperties = {
-    ...(tone ? TONES[tone] ?? {} : {}),
-    ...(textAlign ? { textAlign } : {}),
-  };
   const Tag = as as keyof HTMLElementTagNameMap;
   return (
-    <Tag className={classes} style={style} aria-live={live ? "polite" : undefined}>
+    <Tag
+      data-slot="text"
+      className={cn(
+        SIZES[size] ?? SIZES.sm,
+        weight ? WEIGHTS[weight] : undefined,
+        tone ? TONES[tone] : undefined,
+        font === "mono" ? "font-mono" : undefined,
+        truncate ? "truncate" : undefined,
+        className
+      )}
+      style={textAlign ? { textAlign } : undefined}
+      aria-live={live ? "polite" : undefined}
+      {...rest}
+    >
       {children}
     </Tag>
   );

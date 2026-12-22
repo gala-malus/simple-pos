@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
+import { cn } from "../cn";
 
 type OverlayProps = {
   mode?: "dialog" | "popover";
@@ -23,21 +24,26 @@ export function Overlay({
   body,
   actions,
   trigger,
-  className = "",
+  className,
   children,
 }: OverlayProps) {
   const [internalOpen, setInternalOpen] = useState(open);
   useEffect(() => setInternalOpen(open), [open]);
   const popoverRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLSpanElement>(null);
 
   const isPopover = mode === "popover";
   const visible = isPopover ? internalOpen : open;
 
-  // Click-outside + Escape for popovers.
   useEffect(() => {
     if (!isPopover || !visible) return;
     const onDown = (event: MouseEvent) => {
-      if (popoverRef.current && !popoverRef.current.contains(event.target as Node)) {
+      const target = event.target as Node;
+      if (
+        popoverRef.current &&
+        !popoverRef.current.contains(target) &&
+        (!triggerRef.current || !triggerRef.current.contains(target))
+      ) {
         setInternalOpen(false);
         onOpenChange?.(false);
       }
@@ -56,18 +62,23 @@ export function Overlay({
     };
   }, [isPopover, visible, onOpenChange]);
 
-  // Dialog mode: Escape closes.
   useEffect(() => {
     if (isPopover || !visible) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") onOpenChange?.(false);
     };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", onKey);
+    };
   }, [isPopover, visible, onOpenChange]);
 
   const triggerNode = trigger ? (
     <span
+      ref={triggerRef}
       onClick={() => {
         const next = !visible;
         setInternalOpen(next);
@@ -86,15 +97,18 @@ export function Overlay({
         {visible ? (
           <div
             ref={popoverRef}
-            className={`absolute right-0 top-full z-50 mt-2 max-h-[70dvh] w-72 overflow-auto rounded-lg bg-popover p-4 shadow-popover ring-1 ring-border-muted backdrop-blur-[8px] ${className}`.trim()}
+            data-slot="overlay"
+            className={cn(
+              "absolute right-0 top-full z-50 mt-1.5 flex max-h-[70dvh] w-72 flex-col gap-2.5 overflow-y-auto rounded-lg bg-popover p-3 text-sm text-popover-foreground shadow-popover ring-1 ring-border-muted backdrop-blur-[8px]",
+              className
+            )}
           >
-            {title ? <div className="mb-2 font-medium">{title}</div> : null}
+            {title ? <div className="font-medium leading-snug">{title}</div> : null}
             {description ? (
-              <div className="mb-2 text-xs" style={{ color: "var(--muted-foreground)" }}>
-                {description}
-              </div>
+              <div className="text-xs text-muted-foreground">{description}</div>
             ) : null}
             <div>{children ?? body}</div>
+            {actions ? <div className="pt-1">{actions}</div> : null}
           </div>
         ) : null}
       </span>
@@ -112,25 +126,37 @@ export function Overlay({
       <div
         role="dialog"
         aria-modal="true"
-        className={`relative max-h-[90dvh] w-full max-w-lg overflow-auto rounded-xl bg-popover p-5 shadow-overlay ring-1 ring-border ${className}`.trim()}
+        data-slot="overlay"
+        className={cn(
+          "relative flex max-h-[calc(100dvh-2rem)] w-full max-w-[calc(100%-2rem)] flex-col overflow-hidden rounded-xl bg-popover text-sm text-popover-foreground shadow-overlay ring-[0.5px] ring-border outline-none sm:max-w-sm",
+          className
+        )}
       >
-        <button
-          type="button"
-          aria-label="Close"
-          onClick={() => onOpenChange?.(false)}
-          className="absolute right-3 top-3 flex size-7 items-center justify-center rounded-md text-muted-foreground hover:bg-muted"
-        >
-          ×
-        </button>
-        {title ? <h2 className="text-lg font-semibold">{title}</h2> : null}
-        {description ? (
-          <div className="mt-1 text-sm" style={{ color: "var(--muted-foreground)" }}>
-            {description}
-          </div>
-        ) : null}
-        <div className="mt-4">{body ?? children}</div>
+        <div className="shrink-0 px-4 pt-4 pr-10">
+          <button
+            type="button"
+            aria-label="Close"
+            onClick={() => onOpenChange?.(false)}
+            className="absolute right-2 top-2 inline-flex size-7 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-secondary-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            ×
+          </button>
+          {title ? (
+            <h2 className="text-base font-medium leading-snug">{title}</h2>
+          ) : null}
+          {description ? (
+            <div className="mt-1.5 text-sm text-muted-foreground">
+              {description}
+            </div>
+          ) : null}
+        </div>
+
+        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 py-4">
+          {body ?? children}
+        </div>
+
         {actions ? (
-          <div className="-mx-5 -mb-5 mt-5 flex flex-wrap items-center justify-end gap-2 border-t border-border-muted bg-muted/50 px-5 py-3">
+          <div className="shrink-0 flex flex-col-reverse gap-2 border-t border-border-muted bg-muted/50 px-4 py-3 sm:flex-row sm:justify-end">
             {actions}
           </div>
         ) : null}

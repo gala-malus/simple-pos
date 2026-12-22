@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
+import { cn } from "../cn";
 
 type FormProps = {
   layout?: "stack" | "row" | "composer";
-  justify?: "start" | "center" | "end" | "between";
   gap?: number;
   error?: ReactNode;
   onSubmit?: () => void;
@@ -14,50 +14,50 @@ type FormProps = {
 
 export function Form({
   layout = "stack",
-  justify = "start",
-  gap = 3,
+  gap,
   error,
   onSubmit,
-  className = "",
+  className,
   fields,
   actions,
   children,
 }: FormProps) {
   const layoutClasses =
     layout === "row"
-      ? "flex flex-row items-center"
+      ? "flex-row items-center gap-3"
       : layout === "composer"
-        ? "flex flex-row items-end"
-        : "flex flex-col";
+        ? "flex-row items-end gap-2"
+        : "flex-col gap-4";
   return (
     <form
       noValidate
+      data-slot="form"
       onSubmit={(event) => {
         event.preventDefault();
         onSubmit?.();
       }}
-      className={`flex ${layoutClasses} ${className}`.trim()}
-      style={{ gap: gap * 0.25 + "rem" }}
+      className={cn("flex min-w-0", layoutClasses, className)}
+      style={gap != null ? { gap: `${gap * 0.25}rem` } : undefined}
     >
-      <div className="contents">{fields ?? children}</div>
+      {fields ?? children}
       {error ? (
-        <div role="alert" className="text-xs text-destructive">
+        <div role="alert" className="text-xs text-danger-foreground">
           {error}
         </div>
       ) : null}
-      {actions ? (
-        <FormActions justify={justify}>{actions}</FormActions>
-      ) : null}
+      {actions}
     </form>
   );
 }
 
 export function FormActions({
   justify = "end",
-  className = "",
+  gap = 2,
+  className,
   children,
 }: {
   justify?: "start" | "center" | "end" | "between";
+  gap?: number;
   className?: string;
   children?: ReactNode;
 }) {
@@ -68,7 +68,11 @@ export function FormActions({
     between: "justify-between",
   };
   return (
-    <div className={`flex flex-wrap items-center gap-2 ${map[justify] ?? ""} ${className}`.trim()}>
+    <div
+      data-slot="form-actions"
+      className={cn("flex flex-wrap items-center", map[justify] ?? "justify-end", className)}
+      style={{ gap: `${gap * 0.25}rem` }}
+    >
       {children}
     </div>
   );
