@@ -1,3 +1,4 @@
+import { cn } from "../cn";
 import type { CSSProperties, ReactNode } from "react";
 
 type Gap = number | string;
@@ -66,9 +67,10 @@ export function Stack({
   pad,
   padY,
   grow = false,
-  className = "",
+  className,
   style,
   children,
+  ...rest
 }: StackProps) {
   const classes = [
     "flex flex-col list-none m-0",
@@ -84,7 +86,8 @@ export function Stack({
   const Tag = as as keyof HTMLElementTagNameMap;
   return (
     <Tag
-      className={classes}
+      {...rest}
+      className={cn(classes, className)}
       style={{ ...gapStyle(gap), ...style }}
     >
       {children}
@@ -105,10 +108,11 @@ export function Row({
   justify,
   gap,
   wrap = true,
-  className = "",
+  className,
   style,
   as = "div",
   children,
+  ...rest
 }: RowProps) {
   const classes = [
     "flex flex-row list-none m-0",
@@ -121,7 +125,11 @@ export function Row({
     .join(" ");
   const Tag = as as keyof HTMLElementTagNameMap;
   return (
-    <Tag className={classes} style={{ ...gapStyle(gap), ...style }}>
+    <Tag
+      {...rest}
+      className={cn(classes, className)}
+      style={{ ...gapStyle(gap), ...style }}
+    >
       {children}
     </Tag>
   );
@@ -168,16 +176,18 @@ export function Grid({
   cols = 1,
   gap,
   as,
-  className = "",
+  className,
   style,
   children,
+  ...rest
 }: GridProps) {
   const classes =
     GRID_COL_MAP[colsKey(cols)] ?? GRID_COLS[String(cols)] ?? "grid-cols-1";
   const Tag = (as ?? "div") as keyof HTMLElementTagNameMap;
   return (
     <Tag
-      className={`grid ${classes} list-none m-0 p-0 ${className}`.trim()}
+      {...rest}
+      className={cn(`grid ${classes} list-none m-0 p-0`, className)}
       style={{ ...gapStyle(gap), ...style }}
     >
       {children}

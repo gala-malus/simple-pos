@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { cn } from "../cn";
 
 type ButtonProps = {
   variant?:
@@ -10,20 +11,20 @@ type ButtonProps = {
     | "row"
     | "card"
     | "default";
-  size?: "icon-xs" | "icon-sm" | "sm" | "default" | "md" | "lg";
+  size?: "xs" | "icon-xs" | "icon-sm" | "sm" | "default" | "md" | "lg";
   type?: "button" | "submit" | "reset";
   onClick?: (event: unknown) => void;
   disabled?: boolean;
   icon?: ReactNode;
   className?: string;
   children?: ReactNode;
-} & Record<string, unknown>;
+};
 
 const VARIANTS: Record<string, string> = {
   accent:
     "bg-primary text-primary-foreground hover:bg-primary-hover active:bg-primary-pressed border border-transparent",
   outline:
-    "border border-border bg-card hover:bg-secondary text-foreground",
+    "border border-border bg-raised hover:bg-secondary text-foreground",
   ghost: "hover:bg-secondary bg-transparent text-foreground",
   secondary:
     "bg-secondary text-secondary-foreground hover:bg-secondary-hover",
@@ -35,12 +36,13 @@ const VARIANTS: Record<string, string> = {
     "bg-primary text-primary-foreground hover:bg-primary-hover border border-transparent",
 };
 const SIZES: Record<string, string> = {
-  "icon-xs": "size-6 p-0 justify-center",
-  "icon-sm": "size-7 p-0 justify-center",
-  sm: "text-xs px-2.5 py-1.5",
-  default: "text-sm px-3.5 py-2",
-  md: "text-sm px-3.5 py-2",
-  lg: "text-base px-5 py-2.5",
+  xs: "h-6 px-2 rounded-md text-xs",
+  sm: "h-7 px-2.5 rounded-md text-[0.8rem]",
+  default: "h-8 px-2.5 rounded-lg",
+  md: "h-8 px-2.5 rounded-lg",
+  lg: "h-9 px-4 rounded-lg text-sm",
+  "icon-sm": "size-7 rounded-md justify-center",
+  "icon-xs": "size-6 rounded-md justify-center",
 };
 
 export function Button({
@@ -50,22 +52,28 @@ export function Button({
   onClick,
   disabled = false,
   icon,
-  className = "",
+  className,
   children,
   ...rest
 }: ButtonProps) {
   const iconOnly = children == null && icon != null;
-  const classes = [
-    "inline-flex items-center justify-center gap-2 rounded-md font-medium transition-colors",
-    "disabled:opacity-50 disabled:pointer-events-none cursor-pointer select-none",
-    VARIANTS[variant] ?? VARIANTS.default,
-    SIZES[size] ?? SIZES.default,
-    className,
-  ]
-    .filter(Boolean)
-    .join(" ");
   return (
-    <button type={type} onClick={onClick} disabled={disabled} className={classes} {...rest}>
+    <button
+      type={type}
+      onClick={onClick}
+      disabled={disabled}
+      className={cn(
+        "inline-flex items-center justify-center gap-2 font-medium transition-colors select-none",
+        "active:translate-y-px",
+        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+        "pointer-coarse:min-h-11 pointer-coarse:min-w-11",
+        "disabled:opacity-50 disabled:pointer-events-none cursor-pointer",
+        VARIANTS[variant] ?? VARIANTS.default,
+        SIZES[size] ?? SIZES.default,
+        className
+      )}
+      {...rest}
+    >
       {icon ? <span className="inline-flex shrink-0 items-center">{icon}</span> : null}
       {children}
     </button>

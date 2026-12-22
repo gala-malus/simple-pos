@@ -86,7 +86,7 @@ export function Overlay({
         {visible ? (
           <div
             ref={popoverRef}
-            className={`absolute right-0 top-full z-50 mt-2 max-h-[70dvh] w-64 overflow-auto rounded-lg border border-border-muted bg-card p-4 shadow-lg ${className}`.trim()}
+            className={`absolute right-0 top-full z-50 mt-2 max-h-[70dvh] w-72 overflow-auto rounded-lg bg-popover p-4 shadow-popover ring-1 ring-border-muted backdrop-blur-[8px] ${className}`.trim()}
           >
             {title ? <div className="mb-2 font-medium">{title}</div> : null}
             {description ? (
@@ -104,7 +104,7 @@ export function Overlay({
   if (!visible) return null;
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-foreground/20 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4 backdrop-blur-xs"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onOpenChange?.(false);
       }}
@@ -112,8 +112,16 @@ export function Overlay({
       <div
         role="dialog"
         aria-modal="true"
-        className={`max-h-[90dvh] w-full max-w-lg overflow-auto rounded-xl bg-card p-5 shadow-xl ${className}`.trim()}
+        className={`relative max-h-[90dvh] w-full max-w-lg overflow-auto rounded-xl bg-popover p-5 shadow-overlay ring-1 ring-border ${className}`.trim()}
       >
+        <button
+          type="button"
+          aria-label="Close"
+          onClick={() => onOpenChange?.(false)}
+          className="absolute right-3 top-3 flex size-7 items-center justify-center rounded-md text-muted-foreground hover:bg-muted"
+        >
+          ×
+        </button>
         {title ? <h2 className="text-lg font-semibold">{title}</h2> : null}
         {description ? (
           <div className="mt-1 text-sm" style={{ color: "var(--muted-foreground)" }}>
@@ -122,7 +130,7 @@ export function Overlay({
         ) : null}
         <div className="mt-4">{body ?? children}</div>
         {actions ? (
-          <div className="mt-5 flex flex-wrap items-center justify-end gap-2 border-t border-border-muted pt-4">
+          <div className="-mx-5 -mb-5 mt-5 flex flex-wrap items-center justify-end gap-2 border-t border-border-muted bg-muted/50 px-5 py-3">
             {actions}
           </div>
         ) : null}

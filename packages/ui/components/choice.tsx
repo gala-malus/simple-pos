@@ -1,5 +1,6 @@
 import { useRef } from "react";
 import type { KeyboardEvent } from "react";
+import { cn } from "../cn";
 
 type ChoiceOption = { value: string; label: string; disabled?: boolean };
 
@@ -26,7 +27,7 @@ export function Choice({
 }: ChoiceProps) {
   if (presentation === "tabs") {
     const refs = useRef<(HTMLButtonElement | null)[]>([]);
-    const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
+    const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>, position: number) => {
       const enabled = options.filter((o) => !o.disabled);
       const current = enabled.findIndex((o) => o.value === value);
       let next = -1;
@@ -40,13 +41,14 @@ export function Choice({
         onValueChange?.(enabled[next].value);
         refs.current[next]?.focus();
       }
+      void position;
     };
     return (
       <div
         role="tablist"
         aria-label={typeof label === "string" ? label : undefined}
         data-slot="tabs-list"
-        className={`inline-flex items-center gap-1 ${className}`.trim()}
+        className={cn("inline-flex items-center", className)}
       >
         {options.map((option, i) => {
           const active = option.value === value;
@@ -65,7 +67,7 @@ export function Choice({
                 if (!active) onValueChange?.(option.value);
               }}
               onKeyDown={(event) => onKeyDown(event, i)}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+              className="inline-flex cursor-pointer items-center gap-1.5 text-sm font-medium outline-none disabled:opacity-50"
             >
               {option.label}
             </button>
@@ -79,12 +81,15 @@ export function Choice({
       <div
         role="radiogroup"
         aria-label={typeof label === "string" ? label : undefined}
-        className={`${inline ? "flex flex-row gap-4" : "flex flex-col gap-2"} ${className}`.trim()}
+        className={cn(inline ? "flex flex-row gap-4" : "flex flex-col gap-2", className)}
       >
         {options.map((option) => (
           <label
             key={option.value}
-            className={`inline-flex items-center gap-2 text-sm ${option.disabled ? "opacity-50" : ""}`}
+            className={cn(
+              "inline-flex items-center gap-2 text-sm",
+              option.disabled && "opacity-50"
+            )}
           >
             <input
               type="radio"
@@ -105,7 +110,10 @@ export function Choice({
       disabled={disabled}
       value={value ?? ""}
       onChange={(event) => onValueChange?.(event.target.value)}
-      className={`w-full rounded-md border border-input bg-card px-3 py-2 text-sm text-foreground outline-none focus:border-ring disabled:opacity-50 ${className}`.trim()}
+      className={cn(
+        "h-8 w-full rounded-lg bg-raised px-2.5 py-1 text-sm text-foreground outline-none border border-input focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring-subtle disabled:opacity-50 pointer-coarse:min-h-11",
+        className
+      )}
     >
       {options.map((option) => (
         <option key={option.value} value={option.value}>

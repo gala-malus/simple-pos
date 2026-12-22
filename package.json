@@ -11,12 +11,16 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@fontsource-variable/geist": "^5.3.1",
+    "@fontsource-variable/geist-mono": "^5.3.1",
     "@goodwork/app-contract": "file:packages/app-contract",
     "@goodwork/app-sdk": "file:packages/app-sdk",
     "@goodwork/ui": "file:packages/ui",
+    "clsx": "^2.1.1",
     "lucide-react": "1.47.0",
     "react": "19.3.0",
-    "react-dom": "19.3.0"
+    "react-dom": "19.3.0",
+    "tailwind-merge": "^3.7.3"
   },
   "devDependencies": {
     "@tailwindcss/vite": "4.3.3",

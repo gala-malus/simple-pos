@@ -86,3 +86,22 @@ body,
   border-color: color-mix(in srgb, var(--pos-fg) 26%, transparent);
   color: var(--pos-fg);
 }
+
+/* Design-system tokens added for platform parity (issue #1). */
+:root {
+  --radius: 1rem;
+  --overlay: oklch(0 0 0 / 40%);
+  --ring-subtle: color-mix(in srgb, var(--pos-fg) 16%, transparent);
+  --disabled: color-mix(in srgb, var(--pos-bg) 78%, #ffffff);
+  --disabled-foreground: color-mix(in srgb, var(--pos-fg) 48%, transparent);
+  --danger: #dc2626;
+  --danger-foreground: #ffffff;
+  --info: #0369a1;
+  --success: #15803d;
+  --warning: #b45309;
+  --elevation-chip: 0 1px 2px oklch(0 0 0 / 12%);
+  --elevation-surface: 0 1px 3px oklch(0 0 0 / 14%), 0 1px 2px oklch(0 0 0 / 8%);
+  --elevation-popover: 0 4px 16px oklch(0 0 0 / 18%);
+  --elevation-overlay: 0 10px 40px oklch(0 0 0 / 24%);
+  --shadow-surface: var(--elevation-surface);
+}
