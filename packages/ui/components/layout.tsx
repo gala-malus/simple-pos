@@ -43,7 +43,7 @@ export function Stack({
 }: StackProps) {
   const Tag = as as keyof HTMLElementTagNameMap;
   const classes = [
-    "flex flex-col",
+    "flex flex-col list-none m-0 p-0",
     align ? ALIGN[align] ?? "" : "",
     grow ? "grow" : "",
     className,
@@ -79,7 +79,7 @@ export function Row({
 }: RowProps) {
   const Tag = as as keyof HTMLElementTagNameMap;
   const classes = [
-    "flex flex-row",
+    "flex flex-row list-none m-0 p-0",
     align ? ALIGN[align] ?? "" : "",
     justify ? JUSTIFY[justify] ?? "" : "",
     wrap ? "flex-wrap" : "flex-nowrap",
@@ -101,17 +101,43 @@ type GridProps = {
   children?: ReactNode;
 } & Record<string, unknown>;
 
+// Static literal class strings so the Tailwind scanner can see them.
+const GRID_COLS: Record<string, string> = {
+  "1": "grid-cols-1",
+  "2": "grid-cols-2",
+  "3": "grid-cols-3",
+  "4": "grid-cols-4",
+  "1:2": "grid-cols-1 sm:grid-cols-2",
+  "1:3": "grid-cols-1 sm:grid-cols-3",
+  "1:4": "grid-cols-1 sm:grid-cols-4",
+  "2:3": "grid-cols-2 sm:grid-cols-3",
+  "2:4": "grid-cols-2 sm:grid-cols-4",
+};
+
+function colsKey(cols: GridProps["cols"]): string {
+  if (typeof cols === "number") return String(cols);
+  const base = cols.base ?? 1;
+  const sm = cols.sm ?? base;
+  const md = cols.md ?? sm;
+  const lg = cols.lg ?? md;
+  return `${base}:${sm}:${md}:${lg}`;
+}
+
+const GRID_COL_MAP: Record<string, string> = {
+  ...GRID_COLS,
+  "1:1:2:2": "grid-cols-1 md:grid-cols-2",
+  "1:1:3:3": "grid-cols-1 md:grid-cols-3",
+  "1:2:2:2": "grid-cols-1 sm:grid-cols-2",
+  "1:2:3:3": "grid-cols-1 sm:grid-cols-3",
+  "1:2:2:4": "grid-cols-1 sm:grid-cols-2 lg:grid-cols-4",
+  "1:1:2:3": "grid-cols-1 md:grid-cols-2 lg:grid-cols-3",
+  "2:2:3:3": "grid-cols-2 sm:grid-cols-3",
+};
+
 export function Grid({ cols = 1, gap, className = "", children, ...rest }: GridProps) {
-  let classes = "grid";
-  if (typeof cols === "number") classes += ` grid-cols-${cols}`;
-  else {
-    if (cols.base) classes += ` grid-cols-${cols.base}`;
-    if (cols.sm) classes += ` sm:grid-cols-${cols.sm}`;
-    if (cols.md) classes += ` md:grid-cols-${cols.md}`;
-    if (cols.lg) classes += ` lg:grid-cols-${cols.lg}`;
-  }
+  const classes = GRID_COL_MAP[colsKey(cols)] ?? GRID_COLS[String(cols)] ?? "grid-cols-1";
   return (
-    <div className={`${classes} ${className}`.trim()} style={gapStyle(gap)} {...rest}>
+    <div className={`grid ${classes} ${className}`.trim()} style={gapStyle(gap)} {...rest}>
       {children}
     </div>
   );

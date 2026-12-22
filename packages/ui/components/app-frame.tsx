@@ -23,12 +23,14 @@ export function AppFrame({
   return (
     <div
       data-slot="app-frame"
-      className={fit ? "flex min-h-dvh flex-col" : "flex min-h-dvh flex-col"}
+      data-slot="app-frame"
+      className="flex min-h-dvh flex-col"
       {...rest}
     >
       {header ? (
         <header
-          className="sticky top-0 z-20 border-b border-(--border-muted) bg-(--header-bg, var(--card))"
+          data-slot="app-frame-header"
+          className="sticky top-0 z-20 border-b border-(--border-muted)"
           style={{ background: "var(--pos-header-bg, var(--card))" }}
         >
           <div className="mx-auto w-full max-w-6xl px-4 py-3">{header}</div>

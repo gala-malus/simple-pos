@@ -8,6 +8,7 @@ type OverlayProps = {
   title?: ReactNode;
   description?: ReactNode;
   body?: ReactNode;
+  actions?: ReactNode;
   children?: ReactNode;
 } & Record<string, unknown>;
 
@@ -18,6 +19,7 @@ export function Overlay({
   title,
   description,
   body,
+  actions,
   children,
   ...rest
 }: OverlayProps) {
@@ -51,6 +53,11 @@ export function Overlay({
           </div>
         ) : null}
         <div className="mt-4">{body ?? children}</div>
+        {actions ? (
+          <div className="mt-5 flex flex-wrap items-center justify-end gap-2 border-t border-(--border-muted) pt-4">
+            {actions}
+          </div>
+        ) : null}
       </div>
     </div>
   );

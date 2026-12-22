@@ -29,9 +29,10 @@ export function Item({
 }: ItemProps) {
   const Tag = as as keyof HTMLElementTagNameMap;
   const pad = size === "xs" ? "p-2" : size === "sm" ? "p-2.5" : "p-3";
+  const listReset = as === "li" ? "list-none" : "";
   return (
     <Tag
-      className={`${VARIANTS[variant] ?? VARIANTS.default} ${pad} ${className}`.trim()}
+      className={`${VARIANTS[variant] ?? VARIANTS.default} ${pad} ${listReset} ${className}`.trim()}
       {...rest}
     >
       {actions != null || title != null ? (
