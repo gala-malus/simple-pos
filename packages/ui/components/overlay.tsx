@@ -7,6 +7,7 @@ type OverlayProps = {
   onOpenChange?: (open: boolean) => void;
   title?: ReactNode;
   description?: ReactNode;
+  body?: ReactNode;
   children?: ReactNode;
 } & Record<string, unknown>;
 
@@ -16,6 +17,7 @@ export function Overlay({
   onOpenChange,
   title,
   description,
+  body,
   children,
   ...rest
 }: OverlayProps) {
@@ -48,7 +50,7 @@ export function Overlay({
             {description}
           </div>
         ) : null}
-        <div className="mt-4">{children}</div>
+        <div className="mt-4">{body ?? children}</div>
       </div>
     </div>
   );

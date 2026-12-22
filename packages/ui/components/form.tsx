@@ -8,6 +8,8 @@ type FormProps = {
   type?: string;
   onSubmit?: () => void;
   className?: string;
+  fields?: ReactNode;
+  actions?: ReactNode;
   children?: ReactNode;
 } & Record<string, unknown>;
 
@@ -17,6 +19,8 @@ export function Form({
   gap = 3,
   onSubmit,
   className = "",
+  fields,
+  actions,
   children,
   ...rest
 }: FormProps) {
@@ -37,7 +41,8 @@ export function Form({
       style={{ gap: gap * 0.25 + "rem" }}
       {...rest}
     >
-      {children}
+      {fields ?? children}
+      {actions ? <FormActions justify={justify === "end" ? "end" : "start"}>{actions}</FormActions> : children}
     </form>
   );
 }

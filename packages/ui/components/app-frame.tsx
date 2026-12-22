@@ -31,14 +31,14 @@ export function AppFrame({
           className="sticky top-0 z-20 border-b border-(--border-muted) bg-(--header-bg, var(--card))"
           style={{ background: "var(--pos-header-bg, var(--card))" }}
         >
-          <div className="px-3 py-2">{header}</div>
+          <div className="mx-auto w-full max-w-6xl px-4 py-3">{header}</div>
         </header>
       ) : null}
       <main
         className={[
           "flex-1",
           bodyLayout.scroll ? "overflow-auto" : "overflow-visible",
-          bodyLayout.padded ? "p-4" : "",
+          "p-4 sm:p-5",
           bodyLayout.center ? "mx-auto w-full max-w-5xl" : "w-full",
         ]
           .filter(Boolean)
