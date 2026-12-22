@@ -9,39 +9,27 @@ type AppFrameProps = {
   header?: ReactNode;
   body?: ReactNode;
   children?: ReactNode;
-} & Record<string, unknown>;
+};
 
-export function AppFrame({
-  layout,
-  header,
-  body,
-  children,
-  ...rest
-}: AppFrameProps) {
-  const bodyLayout = layout?.body ?? { padded: true, scroll: true };
+export function AppFrame({ layout, header, body, children }: AppFrameProps) {
+  const bodyLayout = layout?.body ?? { center: true, padded: true, scroll: true };
   const fit = layout?.fit ?? false;
   return (
     <div
       data-slot="app-frame"
-      data-slot="app-frame"
-      className="flex min-h-dvh flex-col"
-      {...rest}
+      className={fit ? "flex h-dvh flex-col overflow-hidden" : "flex min-h-dvh flex-col"}
     >
       {header ? (
-        <header
-          data-slot="app-frame-header"
-          className="sticky top-0 z-20 border-b border-(--border-muted)"
-          style={{ background: "var(--pos-header-bg, var(--card))" }}
-        >
-          <div className="mx-auto w-full max-w-6xl px-4 py-3">{header}</div>
+        <header data-slot="app-frame-header" className="sticky top-0 z-20">
+          <div className="mx-auto w-full max-w-6xl px-4">{header}</div>
         </header>
       ) : null}
       <main
         className={[
           "flex-1",
           bodyLayout.scroll ? "overflow-auto" : "overflow-visible",
-          "p-4 sm:p-5",
-          bodyLayout.center ? "mx-auto w-full max-w-5xl" : "w-full",
+          bodyLayout.padded ? "p-4 sm:p-5" : "px-0 py-0",
+          bodyLayout.center ? "mx-auto w-full max-w-6xl" : "w-full",
         ]
           .filter(Boolean)
           .join(" ")}

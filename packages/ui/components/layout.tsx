@@ -23,35 +23,70 @@ const JUSTIFY: Record<string, string> = {
   around: "justify-around",
 };
 
+const PAD: Record<string, string> = {
+  "0": "p-0",
+  "1": "p-1",
+  "2": "p-2",
+  "3": "p-3",
+  "4": "p-4",
+  "5": "p-5",
+  "6": "p-6",
+};
+const PADY: Record<string, string> = {
+  "0": "py-0",
+  "1": "py-1",
+  "2": "py-2",
+  "3": "py-3",
+  "4": "py-4",
+  "5": "py-5",
+  "6": "py-6",
+};
+
+type CommonProps = {
+  className?: string;
+  style?: CSSProperties;
+  children?: ReactNode;
+};
+
 type StackProps = {
   gap?: Gap;
   as?: keyof HTMLElementTagNameMap;
   align?: string;
+  justify?: string;
+  pad?: number | string;
+  padY?: number | string;
   grow?: boolean;
-  className?: string;
-  children?: ReactNode;
-} & Record<string, unknown>;
+} & CommonProps;
 
 export function Stack({
   gap,
   as = "div",
   align,
+  justify,
+  pad,
+  padY,
   grow = false,
   className = "",
+  style,
   children,
-  ...rest
 }: StackProps) {
-  const Tag = as as keyof HTMLElementTagNameMap;
   const classes = [
-    "flex flex-col list-none m-0 p-0",
+    "flex flex-col list-none m-0",
+    pad != null ? PAD[String(pad)] ?? "" : "",
+    padY != null ? PADY[String(padY)] ?? "" : "",
     align ? ALIGN[align] ?? "" : "",
+    justify ? JUSTIFY[justify] ?? "" : "",
     grow ? "grow" : "",
     className,
   ]
     .filter(Boolean)
     .join(" ");
+  const Tag = as as keyof HTMLElementTagNameMap;
   return (
-    <Tag className={classes} style={gapStyle(gap)} {...rest}>
+    <Tag
+      className={classes}
+      style={{ ...gapStyle(gap), ...style }}
+    >
       {children}
     </Tag>
   );
@@ -62,10 +97,8 @@ type RowProps = {
   justify?: string;
   gap?: Gap;
   wrap?: boolean;
-  className?: string;
   as?: keyof HTMLElementTagNameMap;
-  children?: ReactNode;
-} & Record<string, unknown>;
+} & CommonProps;
 
 export function Row({
   align,
@@ -73,13 +106,12 @@ export function Row({
   gap,
   wrap = true,
   className = "",
+  style,
   as = "div",
   children,
-  ...rest
 }: RowProps) {
-  const Tag = as as keyof HTMLElementTagNameMap;
   const classes = [
-    "flex flex-row list-none m-0 p-0",
+    "flex flex-row list-none m-0",
     align ? ALIGN[align] ?? "" : "",
     justify ? JUSTIFY[justify] ?? "" : "",
     wrap ? "flex-wrap" : "flex-nowrap",
@@ -87,8 +119,9 @@ export function Row({
   ]
     .filter(Boolean)
     .join(" ");
+  const Tag = as as keyof HTMLElementTagNameMap;
   return (
-    <Tag className={classes} style={gapStyle(gap)} {...rest}>
+    <Tag className={classes} style={{ ...gapStyle(gap), ...style }}>
       {children}
     </Tag>
   );
@@ -97,9 +130,8 @@ export function Row({
 type GridProps = {
   cols?: { base?: number; sm?: number; md?: number; lg?: number } | number;
   gap?: Gap;
-  className?: string;
-  children?: ReactNode;
-} & Record<string, unknown>;
+  as?: keyof HTMLElementTagNameMap;
+} & CommonProps;
 
 // Static literal class strings so the Tailwind scanner can see them.
 const GRID_COLS: Record<string, string> = {
@@ -107,11 +139,6 @@ const GRID_COLS: Record<string, string> = {
   "2": "grid-cols-2",
   "3": "grid-cols-3",
   "4": "grid-cols-4",
-  "1:2": "grid-cols-1 sm:grid-cols-2",
-  "1:3": "grid-cols-1 sm:grid-cols-3",
-  "1:4": "grid-cols-1 sm:grid-cols-4",
-  "2:3": "grid-cols-2 sm:grid-cols-3",
-  "2:4": "grid-cols-2 sm:grid-cols-4",
 };
 
 function colsKey(cols: GridProps["cols"]): string {
@@ -125,6 +152,9 @@ function colsKey(cols: GridProps["cols"]): string {
 
 const GRID_COL_MAP: Record<string, string> = {
   ...GRID_COLS,
+  "1:2:2:2": "grid-cols-1 sm:grid-cols-2",
+  "1:3:3:3": "grid-cols-1 sm:grid-cols-3",
+  "2:2:2:2": "grid-cols-2",
   "1:1:2:2": "grid-cols-1 md:grid-cols-2",
   "1:1:3:3": "grid-cols-1 md:grid-cols-3",
   "1:2:2:2": "grid-cols-1 sm:grid-cols-2",
@@ -134,11 +164,23 @@ const GRID_COL_MAP: Record<string, string> = {
   "2:2:3:3": "grid-cols-2 sm:grid-cols-3",
 };
 
-export function Grid({ cols = 1, gap, className = "", children, ...rest }: GridProps) {
-  const classes = GRID_COL_MAP[colsKey(cols)] ?? GRID_COLS[String(cols)] ?? "grid-cols-1";
+export function Grid({
+  cols = 1,
+  gap,
+  as,
+  className = "",
+  style,
+  children,
+}: GridProps) {
+  const classes =
+    GRID_COL_MAP[colsKey(cols)] ?? GRID_COLS[String(cols)] ?? "grid-cols-1";
+  const Tag = (as ?? "div") as keyof HTMLElementTagNameMap;
   return (
-    <div className={`grid ${classes} ${className}`.trim()} style={gapStyle(gap)} {...rest}>
+    <Tag
+      className={`grid ${classes} list-none m-0 p-0 ${className}`.trim()}
+      style={{ ...gapStyle(gap), ...style }}
+    >
       {children}
-    </div>
+    </Tag>
   );
 }

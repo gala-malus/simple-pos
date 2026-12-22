@@ -1,60 +1,66 @@
 import type { ReactNode } from "react";
 
 type FormProps = {
-  layout?: "stack" | "row";
-  variant?: string;
-  justify?: string;
+  layout?: "stack" | "row" | "composer";
+  justify?: "start" | "center" | "end" | "between";
   gap?: number;
-  type?: string;
+  error?: ReactNode;
   onSubmit?: () => void;
   className?: string;
   fields?: ReactNode;
   actions?: ReactNode;
   children?: ReactNode;
-} & Record<string, unknown>;
+};
 
 export function Form({
   layout = "stack",
-  justify,
+  justify = "start",
   gap = 3,
+  error,
   onSubmit,
   className = "",
   fields,
   actions,
   children,
-  ...rest
 }: FormProps) {
+  const layoutClasses =
+    layout === "row"
+      ? "flex flex-row items-center"
+      : layout === "composer"
+        ? "flex flex-row items-end"
+        : "flex flex-col";
   return (
     <form
+      noValidate
       onSubmit={(event) => {
         event.preventDefault();
         onSubmit?.();
       }}
-      className={[
-        "flex",
-        layout === "row" ? "flex-row items-center" : "flex-col",
-        justify === "end" ? "justify-end" : "",
-        className,
-      ]
-        .filter(Boolean)
-        .join(" ")}
+      className={`flex ${layoutClasses} ${className}`.trim()}
       style={{ gap: gap * 0.25 + "rem" }}
-      {...rest}
     >
-      {fields ?? children}
-      {actions ? <FormActions justify={justify === "end" ? "end" : "start"}>{actions}</FormActions> : children}
+      <div className="contents">{fields ?? children}</div>
+      {error ? (
+        <div role="alert" className="text-xs text-destructive">
+          {error}
+        </div>
+      ) : null}
+      {actions ? (
+        <FormActions justify={justify}>{actions}</FormActions>
+      ) : null}
     </form>
   );
 }
 
 export function FormActions({
   justify = "end",
+  className = "",
   children,
-  ...rest
 }: {
   justify?: "start" | "center" | "end" | "between";
+  className?: string;
   children?: ReactNode;
-} & Record<string, unknown>) {
+}) {
   const map: Record<string, string> = {
     start: "justify-start",
     center: "justify-center",
@@ -62,7 +68,7 @@ export function FormActions({
     between: "justify-between",
   };
   return (
-    <div className={`flex flex-wrap items-center gap-2 ${map[justify] ?? ""}`} {...rest}>
+    <div className={`flex flex-wrap items-center gap-2 ${map[justify] ?? ""} ${className}`.trim()}>
       {children}
     </div>
   );

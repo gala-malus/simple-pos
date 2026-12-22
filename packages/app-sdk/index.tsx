@@ -128,6 +128,8 @@ export function useSurfaceColor(color) {
   useEffect(() => {
     if (typeof color === "string" && color.trim() !== "") {
       document.documentElement.style.setProperty("--pos-bg", color.trim());
+      const meta = document.querySelector('meta[name="theme-color"]');
+      if (meta) meta.setAttribute("content", color.trim());
     }
   }, [color]);
 }

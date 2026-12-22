@@ -1,17 +1,13 @@
+import { useId } from "react";
 import type { ReactNode } from "react";
-
-type FieldRender = Record<string, unknown>;
 
 type FieldProps = {
   label?: ReactNode;
   hint?: ReactNode;
   error?: ReactNode;
-  control?: (field: FieldRender) => ReactNode;
-  gap?: number;
+  control?: (field: Record<string, unknown>) => ReactNode;
   className?: string;
 } & Record<string, unknown>;
-
-let counter = 0;
 
 export function Field({
   label,
@@ -21,11 +17,13 @@ export function Field({
   className = "",
   ...rest
 }: FieldProps) {
-  const id = `gw-field-${++counter}`;
-  const field: FieldRender = {
+  const id = useId();
+  const descId = error || hint ? `${id}-desc` : undefined;
+  const field = {
     id,
     name: typeof label === "string" ? label : id,
-    "aria-describedby": error || hint ? `${id}-desc` : undefined,
+    "aria-describedby": descId,
+    "aria-invalid": error ? true : undefined,
   };
   return (
     <div className={`flex flex-col gap-1.5 ${className}`.trim()} {...rest}>
@@ -36,11 +34,12 @@ export function Field({
       ) : null}
       {control ? control(field) : null}
       {error ? (
-        <div id={`${id}-desc`} className="text-xs text-red-600">
+        <div id={`${id}-desc`} role="alert" className="text-xs text-destructive">
           {error}
         </div>
-      ) : hint ? (
-        <div id={`${id}-desc`} className="text-xs" style={{ color: "var(--muted-foreground)" }}>
+      ) : null}
+      {hint ? (
+        <div id={descId ?? `${id}-hint`} className="text-xs" style={{ color: "var(--muted-foreground)" }}>
           {hint}
         </div>
       ) : null}

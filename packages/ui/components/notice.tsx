@@ -1,52 +1,78 @@
 import type { ReactNode } from "react";
 
 type NoticeProps = {
-  tone?: "info" | "error" | "warning" | "success";
-  layout?: "inline" | "block" | "empty";
+  tone?: "status" | "info" | "error" | "warning" | "success";
+  layout?: "inline" | "block" | "empty" | "connection";
   title?: ReactNode;
   body?: ReactNode;
+  actions?: ReactNode;
+  connection?: string;
+  accessRole?: string;
+  className?: string;
   children?: ReactNode;
-} & Record<string, unknown>;
-
-const TONES: Record<string, CSSStyleDeclarationLike> = {
-  info: { background: "var(--secondary)", color: "var(--foreground)" },
-  error: { background: "#fee2e2", color: "#991b1b" },
-  warning: { background: "#fef3c7", color: "#92400e" },
-  success: { background: "#dcfce7", color: "#166534" },
 };
-type CSSStyleDeclarationLike = Record<string, string>;
+
+const TONES: Record<string, string> = {
+  status: "bg-secondary text-secondary-foreground",
+  info: "bg-secondary text-secondary-foreground",
+  error: "bg-red-100 text-red-800",
+  warning: "bg-amber-100 text-amber-800",
+  success: "bg-green-100 text-green-800",
+};
 
 export function Notice({
-  tone = "info",
+  tone = "status",
   layout = "inline",
   title,
   body,
+  actions,
+  connection,
+  className = "",
   children,
-  ...rest
 }: NoticeProps) {
-  const style = TONES[tone] ?? TONES.info;
+  // Connection indicator: silent when connected (renders only when offline).
+  if (layout === "connection") {
+    if (connection === "connected") return null;
+    return (
+      <span
+        className="inline-flex items-center rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-medium text-amber-800"
+        role="status"
+      >
+        {connection === "connecting" ? "Connecting…" : "Offline"}
+      </span>
+    );
+  }
+
+  const classes =
+    layout === "inline"
+      ? `inline-flex items-center gap-2 rounded-md px-2.5 py-1.5 text-sm ${TONES[tone] ?? TONES.status}`
+      : `rounded-md px-3 py-2.5 text-sm ${TONES[tone] ?? TONES.status}`;
+
   if (layout === "empty") {
     return (
       <div
-        className="rounded-lg border border-dashed border-(--border) p-6 text-center text-left"
-        style={{ color: "var(--muted-foreground)" }}
-        {...rest}
+        className={`rounded-lg border border-dashed border-border-muted p-6 text-center ${className}`.trim()}
+        {...(tone === "error" ? { role: "alert" } : { "aria-live": "polite" })}
       >
         {title ? <div className="font-medium">{title}</div> : null}
         {body ? <div className="mt-1 text-sm">{body}</div> : null}
         {children}
+        {actions ? (
+          <div className="mt-3 flex justify-center gap-2">{actions}</div>
+        ) : null}
       </div>
     );
   }
-  const classes =
-    layout === "inline"
-      ? "inline-flex items-center gap-2 rounded-md px-2.5 py-1.5 text-sm"
-      : "rounded-md px-3 py-2.5 text-sm";
+
   return (
-    <div className={classes} style={style} {...rest}>
+    <div
+      className={`${classes} ${className}`.trim()}
+      {...(tone === "error" ? { role: "alert" } : { "aria-live": "polite" })}
+    >
       {title ? <div className="font-medium">{title}</div> : null}
       {body ? <div className="mt-1">{body}</div> : null}
       {children}
+      {actions ? <div className="mt-2 flex gap-2">{actions}</div> : null}
     </div>
   );
 }
