@@ -57,6 +57,10 @@ export const CHART_SERIES_COLORS = [
   "#334155",
 ];
 
+export function localDateKey(date) {
+  return toLocalDateKey(date);
+}
+
 function toLocalDateKey(date) {
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, "0");
@@ -230,4 +234,20 @@ export function buildHourlyItemPerformance(
     series,
     totalUnits,
   };
+}
+
+// Filters sales to one local sale day (YYYY-MM-DD) or all when ALL_SALE_DATES.
+// IMPORTANT: compare against LOCAL day keys (same as collectSaleDates) — never
+// raw ISO prefixes, which are UTC and shift evening sales to the wrong day.
+export function filterSalesByDate(sales, dateFilter) {
+  if (!dateFilter || dateFilter === ALL_SALE_DATES) {
+    return sales ?? [];
+  }
+  return (sales ?? []).filter((sale) => {
+    const parsed = new Date(sale?.createdAt ?? "");
+    if (Number.isNaN(parsed.getTime())) {
+      return false;
+    }
+    return toLocalDateKey(parsed) === dateFilter;
+  });
 }

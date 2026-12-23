@@ -46,7 +46,7 @@ import {
   loadLocalChartSettings,
 } from "./ItemPerformanceChart";
 import { ItemPerformanceChart } from "./ItemPerformanceChart";
-import { collectSaleDates } from "../history-chart-core.js";
+import { collectSaleDates, filterSalesByDate } from "../history-chart-core.js";
 import { OptionColorDot } from "./OptionListEditor";
 
 export type SalesImportMode = "append" | "replace";
@@ -131,10 +131,7 @@ export function HistoryPanel({
 
   const saleDates = useMemo(() => collectSaleDates(sales), [sales]);
   const filteredSales = useMemo(
-    () =>
-      dateFilter === ALL_SALE_DATES
-        ? sales
-        : sales.filter((sale) => sale.createdAt.slice(0, 10) === dateFilter),
+    () => filterSalesByDate(sales, dateFilter),
     [sales, dateFilter]
   );
   const filteredRevenue = roundMoney(
