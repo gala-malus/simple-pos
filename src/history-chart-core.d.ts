@@ -45,3 +45,8 @@ export function buildHourlyItemPerformance(
   dateFilter?: string,
   options?: { cumulative?: boolean }
 ): HourlyItemPerformance;
+export declare function localDateKey(date: Date): string;
+export declare function filterSalesByDate<T extends { createdAt: string }>(
+  sales: readonly T[] | null | undefined,
+  dateFilter: string
+): T[];

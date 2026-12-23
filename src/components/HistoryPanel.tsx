@@ -17,7 +17,7 @@ import { Stack } from "@goodwork/ui/components/stack";
 import { Table } from "@goodwork/ui/components/table";
 import { Text } from "@goodwork/ui/components/text";
 import { Download, Minus, Pencil, Plus, Printer, Trash2, Upload } from "lucide-react";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import {
   addProductToOrderLines,
