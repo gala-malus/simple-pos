@@ -41,7 +41,6 @@ import type {
   Product,
   Sale,
 } from "../pos-logic";
-import { FpsQrDialog } from "./FpsQrDialog";
 import { ItemPerformanceChart } from "./ItemPerformanceChart";
 import { OptionColorDot } from "./OptionListEditor";
 
@@ -66,6 +65,7 @@ interface HistoryPanelProps {
   lastBackupAt: string | null;
   storagePercent: number | null;
   onPrintReceipt: (sale: ReceiptSale) => void;
+  onOpenSale: (sale: Sale) => void;
 }
 
 export function HistoryPanel({
@@ -78,6 +78,7 @@ export function HistoryPanel({
   lastBackupAt,
   storagePercent,
   onPrintReceipt,
+  onOpenSale,
   onOpenOrder,
   onOpenSettings,
   onUpdateSale,
@@ -85,7 +86,6 @@ export function HistoryPanel({
   onClearAllSales,
   onImportSales,
 }: HistoryPanelProps) {
-  const [qrSale, setQrSale] = useState<Sale | null>(null);
   const [statusNotice, setStatusNotice] = useState<{
     tone: "success" | "error";
     message: string;
@@ -105,6 +105,9 @@ export function HistoryPanel({
   const [clearAllOpen, setClearAllOpen] = useState(false);
   const [clearingAll, setClearingAll] = useState(false);
   const [clearAllError, setClearAllError] = useState<string | null>(null);
+
+  const [period, setPeriod] = useState<"all" | "today" | "7d" | "30d">("all");
+  const [visibleCount, setVisibleCount] = useState(20);
 
   const [importOpen, setImportOpen] = useState(false);
   const [importCsvText, setImportCsvText] = useState("");
@@ -360,6 +363,28 @@ export function HistoryPanel({
           </Text>
         </Stack>
 
+        <Row gap={1} align="center" wrap>
+          {([
+            ["all", "All time"],
+            ["today", "Today"],
+            ["7d", "7 days"],
+            ["30d", "30 days"],
+          ] as const).map(([value, label]) => (
+            <Button
+              key={value}
+              type="button"
+              variant={period === value ? "accent" : "outline"}
+              size="xs"
+              onClick={() => {
+                setPeriod(value);
+                setVisibleCount(20);
+              }}
+            >
+              {label}
+            </Button>
+          ))}
+        </Row>
+
         <Row gap={2} align="center">
           <Button
             variant="outline"
@@ -444,7 +469,23 @@ export function HistoryPanel({
               </tr>
             </thead>
             <tbody className="divide-border-muted divide-y">
-              {sales.map((sale) => {
+              {(() => {
+                const periodStart = (() => {
+                  if (period === "all") return null;
+                  const now = new Date();
+                  if (period === "today") {
+                    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+                    return d.getTime();
+                  }
+                  const days = period === "7d" ? 7 : 30;
+                  return now.getTime() - days * 24 * 60 * 60 * 1000;
+                })();
+                const filtered = periodStart
+                  ? sales.filter((sale) => new Date(sale.createdAt).getTime() >= periodStart)
+                  : sales;
+                const visible = filtered.slice(0, visibleCount);
+                const remaining = filtered.length - visible.length;
+                return visible.map((sale) => {
                 const time = formatSaleDateParts(sale.createdAt);
                 return (
                   <tr
@@ -452,7 +493,7 @@ export function HistoryPanel({
                     tabIndex={0}
                     aria-label={`View payment code for sale #${String(sale.orderNumber)}`}
                     className="hover:bg-accent/50 cursor-pointer transition-colors"
-                    onClick={() => setQrSale(sale)}
+                    onClick={() => onOpenSale(sale)}
                     onKeyDown={(event) => {
                       if (event.key === "Enter" || event.key === " ") {
                         event.preventDefault();
@@ -518,9 +559,41 @@ export function HistoryPanel({
                     </td>
                   </tr>
                 );
-              })}
+              });
+              })()}
             </tbody>
           </Table>
+          {(() => {
+            const periodStart = (() => {
+              if (period === "all") return null;
+              const now = new Date();
+              if (period === "today") {
+                const d = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+                return d.getTime();
+              }
+              const days = period === "7d" ? 7 : 30;
+              return now.getTime() - days * 24 * 60 * 60 * 1000;
+            })();
+            const shown = periodStart
+              ? sales.filter((s) => new Date(s.createdAt).getTime() >= periodStart).slice(0, visibleCount).length
+              : Math.min(visibleCount, sales.length);
+            const remaining = (periodStart
+              ? sales.filter((s) => new Date(s.createdAt).getTime() >= periodStart)
+              : sales
+            ).length - shown;
+            return remaining > 0 ? (
+              <div className="pt-3 text-center">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setVisibleCount((n) => n + 20)}
+                >
+                  Show more ({String(remaining)} more)
+                </Button>
+              </div>
+            ) : null;
+          })()}
           </Stack>
         </Stack>
       )}
@@ -978,23 +1051,6 @@ export function HistoryPanel({
         }
       />
 
-      <FpsQrDialog
-        open={qrSale !== null}
-        onOpenChange={(open) => {
-          if (!open) {
-            setQrSale(null);
-          }
-        }}
-        paymentSettings={paymentSettings}
-        currency={currency}
-        amount={qrSale?.total ?? 0}
-        itemCount={qrSale?.itemCount ?? 0}
-        orderNumber={qrSale?.orderNumber}
-        onOpenSettings={() => {
-          setQrSale(null);
-          onOpenSettings();
-        }}
-      />
 
       <Overlay
         mode="dialog"

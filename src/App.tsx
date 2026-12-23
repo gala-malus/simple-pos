@@ -8,13 +8,21 @@ import { Notice } from "@goodwork/ui/components/notice";
 import { Row } from "@goodwork/ui/components/row";
 import { Stack } from "@goodwork/ui/components/stack";
 import { Text } from "@goodwork/ui/components/text";
-import { History, Settings, ShoppingBag, SquarePen } from "lucide-react";
+import {
+  History,
+  Printer,
+  ReceiptText,
+  Settings,
+  ShoppingBag,
+  SquarePen,
+} from "lucide-react";
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 
 import { EditItemsPanel } from "./components/EditItemsPanel";
 import type { MenuImportMode } from "./components/EditItemsPanel";
 import { HistoryPanel } from "./components/HistoryPanel";
+import { FpsQrDialog } from "./components/FpsQrDialog";
 import type { SalesImportMode } from "./components/HistoryPanel";
 import { OrderPanel } from "./components/OrderPanel";
 import { SettingsPanel } from "./components/SettingsPanel";
@@ -53,6 +61,8 @@ import { subscribeToasts } from "./toast";
 import { toast } from "./toast";
 import { buildReceiptHtml, printReceiptHtml } from "./receipt.js";
 import type { ReceiptSale } from "./receipt";
+import { SaleDetailDialog } from "./components/SaleDetailDialog";
+import type { Sale } from "./pos-core.js";
 import type { ToastItem } from "./toast";
 import {
   exportBackupFile,
@@ -121,7 +131,7 @@ function Toaster() {
   if (items.length === 0) return null;
   return (
     <div
-      className="pointer-events-none fixed bottom-4 right-4 z-[100] flex w-72 flex-col gap-2"
+      className="pointer-events-none fixed bottom-4 right-4 z-[100] flex w-80 flex-col gap-2"
       role="status"
       aria-live="polite"
     >
@@ -138,7 +148,28 @@ function Toaster() {
             }`,
           }}
         >
-          {t.text}
+          <div className="flex items-center gap-2">
+            <span className="min-w-0 flex-1">{t.text}</span>
+            {t.actions?.length ? (
+              <div className="flex shrink-0 items-center gap-1">
+                {t.actions.map((a, i) => (
+                  <button
+                    key={i}
+                    type="button"
+                    aria-label={a.label}
+                    title={a.label}
+                    className="text-app-accent hover:bg-accent/50 rounded-md p-1.5"
+                    onClick={() => {
+                      a.run();
+                      setItems((prev) => prev.filter((x) => x.id !== t.id));
+                    }}
+                  >
+                    {a.icon ?? a.label}
+                  </button>
+                ))}
+              </div>
+            ) : null}
+          </div>
         </div>
       ))}
     </div>
@@ -218,6 +249,8 @@ export default function App() {
     }
   });
   const [storagePercent, setStoragePercent] = useState<number | null>(null);
+  const [detailSale, setDetailSale] = useState<Sale | null>(null);
+  const [qrTargetSale, setQrTargetSale] = useState<Sale | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -320,6 +353,41 @@ export default function App() {
         },
         tone: "success",
       });
+      const recordedSale: Sale = {
+        id: saleId,
+        orderNumber,
+        createdAt: new Date().toISOString(),
+        cashier: app.user.name || "Cashier",
+        itemCount: lineFields.itemCount,
+        total: lineFields.total,
+        itemsSummary: lineFields.itemsSummary,
+        items: lines,
+      };
+      toast(
+        `Sale #${String(orderNumber)} recorded — ${formatMoney(lineFields.total, registerSettings.currency)}.`,
+        "success",
+        [
+          {
+            label: "Print receipt",
+            icon: <Printer className="size-4" />,
+            run: () => {
+              printSaleReceipt(
+                recordedSale,
+                stylingSettings.brandName,
+                stylingSettings.logoMode === "custom" ? stylingSettings.logoDataUrl : "",
+                registerSettings.currency
+              );
+            },
+          },
+          {
+            label: "Sale details",
+            icon: <ReceiptText className="size-4" />,
+            run: () => {
+              setDetailSale(recordedSale);
+            },
+          },
+        ]
+      );
     } catch (error) {
       setOrderFeedback({
         message:
@@ -773,6 +841,7 @@ export default function App() {
               onImportSales={handleImportSales}
               lastBackupAt={lastBackupAt}
               storagePercent={storagePercent}
+              onOpenSale={(sale) => setDetailSale(sale)}
               onPrintReceipt={(sale) =>
                 printSaleReceipt(
                   sale,
@@ -802,6 +871,40 @@ export default function App() {
         </Stack>
       }
     />
+    <SaleDetailDialog
+      sale={detailSale}
+      currency={registerSettings.currency}
+      fpsEnabled={paymentSettings.fpsEnabled}
+      onClose={() => setDetailSale(null)}
+      onPrint={(sale) =>
+        printSaleReceipt(
+          sale,
+          stylingSettings.brandName,
+          stylingSettings.logoMode === "custom" ? stylingSettings.logoDataUrl : "",
+          registerSettings.currency
+        )
+      }
+      onShowPaymentCode={(sale) => {
+        setDetailSale(null);
+        setQrTargetSale(sale);
+      }}
+    />
+    {qrTargetSale ? (
+      <FpsQrDialog
+        open
+        onOpenChange={(open) => {
+          if (!open) {
+            setQrTargetSale(null);
+          }
+        }}
+        paymentSettings={paymentSettings}
+        currency={registerSettings.currency}
+        amount={qrTargetSale.total}
+        itemCount={qrTargetSale.itemCount}
+        orderNumber={qrTargetSale.orderNumber}
+        onOpenSettings={() => setQrTargetSale(null)}
+      />
+    ) : null}
     <Toaster />
     </>
   );
