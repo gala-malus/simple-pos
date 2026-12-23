@@ -187,9 +187,7 @@ export default function App() {
     return outcome;
   }
 
-  async function handleRestoreBackup(file: File): Promise<void> {
-    const text = await file.text();
-    const backup = JSON.parse(text) as BackupFile;
+  async function handleRestoreBackup(backup: BackupFile): Promise<void> {
     restoreFromBackup(backup);
     const stamp = new Date().toISOString();
     try {

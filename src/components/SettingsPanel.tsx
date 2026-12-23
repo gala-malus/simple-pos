@@ -11,9 +11,11 @@ import { Progress } from "@goodwork/ui/components/progress";
 import { Row } from "@goodwork/ui/components/row";
 import { Stack } from "@goodwork/ui/components/stack";
 import { Text } from "@goodwork/ui/components/text";
+import type { BackupFile } from "@goodwork/app-sdk";
 import {
   Check,
   Download,
+  HardDrive,
   ImagePlus,
   Palette,
   QrCode,
@@ -24,7 +26,7 @@ import {
 import { useEffect, useRef, useState } from "react";
 
 import { triggerJsonDownload } from "../csv-download";
-import { exportBackupFile, readBackupFile, restoreFromBackup } from "../backup";
+import { readBackupFile } from "../backup";
 import { parseFpsIdentifier } from "../fps-qr.js";
 import { BRAND_LOGO_SRC } from "../logo-data";
 import {
@@ -54,6 +56,10 @@ interface SettingsPanelProps {
   onSavePaymentSettings: (next: PaymentSettings) => Promise<void>;
   onSaveRegisterSettings: (next: RegisterSettings) => Promise<void>;
   onSaveStylingSettings: (next: StylingSettings) => Promise<void>;
+  lastBackupAt: string | null;
+  storagePercent: number | null;
+  onBackup: () => Promise<"saved" | "downloaded">;
+  onRestoreBackup: (backup: BackupFile) => Promise<void>;
 }
 
 async function compressLogoFileToDataUrl(file: File): Promise<string> {
@@ -246,26 +252,36 @@ export function SettingsPanel({
 
   // Backup state
   const [backingUp, setBackingUp] = useState(false);
-  const [backupMessage, setBackupMessage] = useState<{ tone: "success" | "error"; text: string } | null>(null);
+  const [backupNotice, setBackupNotice] = useState<{ tone: "success" | "error"; text: string } | null>(null);
+  const [restoreOpen, setRestoreOpen] = useState(false);
+  const [restoreFileName, setRestoreFileName] = useState<string | null>(null);
+  const [restoreBackup, setRestoreBackup] = useState<BackupFile | null>(null);
+  const [restoreError, setRestoreError] = useState<string | null>(null);
   const [restoringBackup, setRestoringBackup] = useState(false);
+  const restoreInputRef = useRef<HTMLInputElement>(null);
+
+  function resetRestoreDialog() {
+    setRestoreOpen(false);
+    setRestoreBackup(null);
+    setRestoreFileName(null);
+    setRestoreError(null);
+  }
 
   async function handleBackup() {
     setBackingUp(true);
-    setBackupMessage(null);
+    setBackupNotice(null);
     try {
       const outcome = await onBackup();
-      setBackupMessage({
+      setBackupNotice({
         tone: "success",
         text:
           outcome === "saved"
             ? "Backup saved to your chosen file."
-            : "Backup downloaded to your downloads folder.",
+            : "Backup downloaded — find it in your downloads folder.",
       });
     } catch (error) {
-      if ((error as { name?: string })?.name === "AbortError") {
-        setBackupMessage(null);
-      } else {
-        setBackupMessage({
+      if ((error as { name?: string })?.name !== "AbortError") {
+        setBackupNotice({
           tone: "error",
           text: error instanceof Error ? error.message : "Backup failed.",
         });
@@ -275,25 +291,35 @@ export function SettingsPanel({
     }
   }
 
-  async function handleRestoreFile(file: File | undefined | null) {
+  async function handleRestoreFileChosen(file: File | undefined | null) {
     if (!file) return;
-    if (!window.confirm("Restore this backup? Current data will be replaced with the backup contents.")) {
-      return;
-    }
-    setRestoringBackup(true);
-    setBackupMessage(null);
+    setRestoreError(null);
+    setRestoreBackup(null);
+    setRestoreFileName(file.name);
     try {
       const backup = await readBackupFile(file);
-      const result = restoreFromBackup(backup);
-      setBackupMessage({
-        tone: "success",
-        text: `Restored ${result.imported.length} collection(s).`,
-      });
+      setRestoreBackup(backup);
     } catch (error) {
-      setBackupMessage({
-        tone: "error",
-        text: error instanceof Error ? error.message : "Restore failed.",
+      setRestoreError(
+        error instanceof Error ? error.message : "That file is not a Simple POS backup."
+      );
+    }
+  }
+
+  async function handleConfirmRestore() {
+    if (!restoreBackup) return;
+    setRestoringBackup(true);
+    try {
+      await onRestoreBackup(restoreBackup);
+      setBackupNotice({
+        tone: "success",
+        text: `Restored backup from ${new Date(restoreBackup.exportedAt).toLocaleString()}.`,
       });
+      resetRestoreDialog();
+    } catch (error) {
+      setRestoreError(
+        error instanceof Error ? error.message : "Restore failed."
+      );
     } finally {
       setRestoringBackup(false);
     }
@@ -641,7 +667,6 @@ export function SettingsPanel({
   }
 
   return (
-    <>
     <Stack pad={4} gap={4} grow>
       <Stack gap={0}>
         <Text as="h2" size="base" weight="semibold">
@@ -1320,80 +1345,251 @@ export function SettingsPanel({
           </FormActions>
         }
       />
-    </Stack>
-
-    <div className="panel mt-4">
-      <h2 className="row-between"><span>💾 Data &amp; backup</span></h2>
-      <div className="mt-1 mb-3 text-sm" style={{ color: "var(--muted-foreground)" }}>
-        All data lives in this browser. Download a backup file regularly — clearing
-        browser data erases sales history.
-      </div>
-      {storagePercent != null ? (
-        <div className="mb-3">
-          <div className="flex items-center justify-between text-xs" style={{ color: "var(--muted-foreground)" }}>
-            <span>Browser storage used</span>
-            <span>{storagePercent}%</span>
-          </div>
-          <div className="mt-1 h-2 overflow-hidden rounded-full" style={{ background: "var(--muted)" }}>
-            <div
-              className="h-full rounded-full"
-              style={{
-                width: `${Math.min(100, storagePercent)}%`,
-                background: storagePercent >= 80 ? "#dc2626" : "var(--primary)",
-              }}
+      <Stack
+        as="section"
+        gap={4}
+        pad={4}
+        aria-label="Data & backup"
+        className="border-border-muted bg-muted/40 rounded-xl border"
+      >
+        <Row justify="between" align="center" gap={3}>
+          <Row gap={2} align="center">
+            <HardDrive
+              className="text-muted-foreground size-4"
+              aria-hidden="true"
             />
-          </div>
-        </div>
-      ) : null}
-      {lastBackupAt ? (
-        <div className="mb-3 text-sm" style={{ color: "var(--muted-foreground)" }}>
-          Last backup: {new Date(lastBackupAt).toLocaleString()}
-        </div>
-      ) : (
-        <div className="mb-3 text-sm font-medium text-amber-700">
-          No backup yet — download one now.
-        </div>
-      )}
-      <div className="flex flex-wrap gap-2">
-        <Button
-          variant="accent"
-          size="sm"
-          disabled={backingUp || !canWrite}
-          icon={<Download className="size-4" />}
-          onClick={() => {
-            void handleBackup();
-          }}
+            <Text as="h3" size="base" weight="semibold">
+              Data & backup
+            </Text>
+          </Row>
+        </Row>
+        <Text size="xs" tone="muted">
+          All data lives in this browser. Download a backup file regularly —
+          clearing browser data erases sales history.
+        </Text>
+
+        <Stack
+          gap={3}
+          pad={3}
+          className="border-border-muted bg-raised rounded-lg border"
         >
-          {backingUp ? "Backing up…" : "Download backup"}
-        </Button>
-        <label
-          className={cn(
-            "inline-flex h-7 cursor-pointer items-center gap-2 rounded-md border border-border bg-raised px-2.5 text-[0.8rem] font-medium",
-            restoringBackup && "opacity-50"
-          )}
-        >
-          {restoringBackup ? "Restoring…" : "Restore from backup"}
-          <input
-            type="file"
-            accept=".json,application/json"
-            className="sr-only"
-            disabled={restoringBackup || !canWrite}
-            onChange={(event) => {
-              void handleRestoreFile(event.target.files?.[0]);
-              event.target.value = "";
+          <Row justify="between" align="center" gap={3}>
+            <Text size="xs" tone="muted">
+              Last backup
+            </Text>
+            {lastBackupAt ? (
+              <Text size="xs" weight="medium">
+                {new Date(lastBackupAt).toLocaleString()}
+              </Text>
+            ) : (
+              <Text size="xs" weight="medium" className="text-amber-700">
+                Never
+              </Text>
+            )}
+          </Row>
+          {storagePercent != null ? (
+            <Stack gap={1}>
+              <Row justify="between" align="center" gap={3}>
+                <Text size="xs" tone="muted">
+                  Browser storage used
+                </Text>
+                <Text size="xs" weight="medium">
+                  {storagePercent}%
+                </Text>
+              </Row>
+              <div className="bg-muted h-2 overflow-hidden rounded-full">
+                <div
+                  className="h-full rounded-full"
+                  style={{
+                    width: `${Math.min(100, storagePercent)}%`,
+                    background:
+                      storagePercent >= 80
+                        ? "var(--destructive)"
+                        : "var(--primary)",
+                  }}
+                />
+              </div>
+            </Stack>
+          ) : null}
+        </Stack>
+
+        <Row gap={2} align="center">
+          <Button
+            variant="accent"
+            size="sm"
+            disabled={backingUp || !canWrite}
+            icon={
+              backingUp ? (
+                <Progress kind="spinner" size="sm" label="Creating backup" />
+              ) : (
+                <Download className="size-4" />
+              )
+            }
+            onClick={() => {
+              void handleBackup();
             }}
-          />
-        </label>
-      </div>
-      {backupMessage ? (
-        <Notice
-          tone={backupMessage.tone === "success" ? "success" : "error"}
-          layout="inline"
-        >
-          {backupMessage.text}
-        </Notice>
-      ) : null}
-    </div>
-    </>
+          >
+            {backingUp ? "Backing up…" : "Download backup"}
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={!canWrite}
+            icon={<Upload className="size-4" />}
+            onClick={() => {
+              setRestoreError(null);
+              setRestoreBackup(null);
+              setRestoreFileName(null);
+              setRestoreOpen(true);
+            }}
+          >
+            Restore from backup…
+          </Button>
+        </Row>
+
+        {backupNotice ? (
+          <Notice
+            tone={backupNotice.tone === "success" ? "success" : "error"}
+            layout="inline"
+          >
+            {backupNotice.text}
+          </Notice>
+        ) : null}
+
+        <Overlay
+          mode="dialog"
+          open={restoreOpen}
+          onOpenChange={(open) => {
+            if (!open && !restoringBackup) {
+              resetRestoreDialog();
+            }
+          }}
+          title="Restore from backup"
+          description="Your current data will be replaced with the contents of the backup file."
+          body={
+            <Stack gap={4}>
+              <Row gap={2} align="center">
+                <Input
+                  ref={restoreInputRef}
+                  type="file"
+                  accept=".json,application/json"
+                  className="sr-only"
+                  aria-label="Choose backup file"
+                  onChange={(event) => {
+                    void handleRestoreFileChosen(event.target.files?.[0]);
+                    event.target.value = "";
+                  }}
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={restoringBackup}
+                  icon={<Upload className="size-4" />}
+                  onClick={() => restoreInputRef.current?.click()}
+                >
+                  Choose backup file
+                </Button>
+                {restoreFileName ? (
+                  <Text as="span" size="xs" tone="muted" truncate>
+                    {restoreFileName}
+                  </Text>
+                ) : null}
+              </Row>
+
+              {restoreError ? (
+                <Notice tone="error" layout="inline">
+                  {restoreError}
+                </Notice>
+              ) : null}
+
+              {restoreBackup ? (
+                <Stack gap={3}>
+                  <Stack
+                    gap={2}
+                    pad={3}
+                    className="border-border-muted bg-raised rounded-lg border"
+                  >
+                    <Row justify="between" align="center" gap={3}>
+                      <Text size="xs" tone="muted">
+                        Exported
+                      </Text>
+                      <Text size="xs" weight="medium">
+                        {new Date(restoreBackup.exportedAt).toLocaleString()}
+                      </Text>
+                    </Row>
+                    <Row justify="between" align="center" gap={3}>
+                      <Text size="xs" tone="muted">
+                        Items
+                      </Text>
+                      <Text size="xs" weight="medium">
+                        {restoreBackup.collections?.products?.length ?? 0}
+                      </Text>
+                    </Row>
+                    <Row justify="between" align="center" gap={3}>
+                      <Text size="xs" tone="muted">
+                        Categories
+                      </Text>
+                      <Text size="xs" weight="medium">
+                        {restoreBackup.collections?.categories?.length ?? 0}
+                      </Text>
+                    </Row>
+                    <Row justify="between" align="center" gap={3}>
+                      <Text size="xs" tone="muted">
+                        Sales
+                      </Text>
+                      <Text size="xs" weight="medium">
+                        {restoreBackup.collections?.sales?.length ?? 0}
+                      </Text>
+                    </Row>
+                  </Stack>
+                  <Notice tone="warning" layout="inline">
+                    This replaces your current data. Sales made after this
+                    backup will be lost.
+                  </Notice>
+                </Stack>
+              ) : null}
+            </Stack>
+          }
+          actions={
+            <FormActions>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={restoringBackup}
+                onClick={() => {
+                  resetRestoreDialog();
+                }}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                variant="destructive"
+                size="sm"
+                disabled={!restoreBackup || restoringBackup}
+                icon={
+                  restoringBackup ? (
+                    <Progress
+                      kind="spinner"
+                      size="sm"
+                      label="Restoring backup"
+                    />
+                  ) : (
+                    <RotateCcw className="size-4" />
+                  )
+                }
+                onClick={() => {
+                  void handleConfirmRestore();
+                }}
+              >
+                {restoringBackup ? "Restoring…" : "Replace my data"}
+              </Button>
+            </FormActions>
+          }
+        />
+      </Stack>
+    </Stack>
   );
 }

@@ -1,5 +1,5 @@
 import type { BackupFile } from "@goodwork/app-sdk";
-import type { BackupFile, ImportResult } from "@goodwork/app-sdk";
+import type { ImportResult } from "@goodwork/app-sdk";
 import { exportAllData, importAllData } from "@goodwork/app-sdk";
 
 export const LAST_BACKUP_KEY = "simple-pos-last-backup-at";
@@ -87,4 +87,17 @@ export async function readBackupFile(file: File): Promise<BackupFile> {
 
 export function restoreFromBackup(backup: BackupFile): ImportResult {
   return importAllData(backup);
+}
+
+export function backupCounts(backup: BackupFile): Record<string, number> {
+  const counts: Record<string, number> = {};
+  for (const [name, records] of Object.entries(backup.collections ?? {})) {
+    counts[name] = Array.isArray(records) ? records.length : 0;
+  }
+  return counts;
+}
+
+export async function currentDataCounts(): Promise<Record<string, number>> {
+  const all = await exportAllData();
+  return backupCounts(all);
 }
