@@ -11,8 +11,6 @@ import { formatMoney } from "../pos-logic";
 export interface SaleDetailDialogProps {
   sale: Sale | null;
   currency: string;
-  /** Shown when the shop has FPS QR payments enabled. */
-  fpsEnabled: boolean;
   onClose: () => void;
   onPrint: (sale: Sale) => void;
   onShowPaymentCode: (sale: Sale) => void;
@@ -30,7 +28,6 @@ function formatParts(createdAt: string) {
 export function SaleDetailDialog({
   sale,
   currency,
-  fpsEnabled,
   onClose,
   onPrint,
   onShowPaymentCode,
@@ -115,17 +112,15 @@ export function SaleDetailDialog({
       actions={
         sale ? (
           <div className="flex flex-wrap items-center justify-end gap-2">
-            {fpsEnabled ? (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                icon={<QrCode className="size-4" />}
-                onClick={() => onShowPaymentCode(sale)}
-              >
-                Payment code
-              </Button>
-            ) : null}
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              icon={<QrCode className="size-4" />}
+              onClick={() => onShowPaymentCode(sale)}
+            >
+              Payment code
+            </Button>
             <Button
               type="button"
               variant="outline"

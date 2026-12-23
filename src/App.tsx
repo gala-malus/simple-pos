@@ -10,8 +10,6 @@ import { Stack } from "@goodwork/ui/components/stack";
 import { Text } from "@goodwork/ui/components/text";
 import {
   History,
-  Printer,
-  ReceiptText,
   Settings,
   ShoppingBag,
   SquarePen,
@@ -347,47 +345,19 @@ export default function App() {
       setOrderFeedback({
         message: `Sale #${String(orderNumber)} recorded — ${formatMoney(lineFields.total, registerSettings.currency)}.`,
         sale: {
-          itemCount: lineFields.itemCount,
+          id: saleId,
           orderNumber,
+          createdAt: new Date().toISOString(),
+          cashier: app.user.name || "Cashier",
+          itemCount: lineFields.itemCount,
           total: lineFields.total,
+          itemsSummary: lineFields.itemsSummary,
+          items: lines,
         },
         tone: "success",
       });
-      const recordedSale: Sale = {
-        id: saleId,
-        orderNumber,
-        createdAt: new Date().toISOString(),
-        cashier: app.user.name || "Cashier",
-        itemCount: lineFields.itemCount,
-        total: lineFields.total,
-        itemsSummary: lineFields.itemsSummary,
-        items: lines,
-      };
-      toast(
-        `Sale #${String(orderNumber)} recorded — ${formatMoney(lineFields.total, registerSettings.currency)}.`,
-        "success",
-        [
-          {
-            label: "Print receipt",
-            icon: <Printer className="size-4" />,
-            run: () => {
-              printSaleReceipt(
-                recordedSale,
-                stylingSettings.brandName,
-                stylingSettings.logoMode === "custom" ? stylingSettings.logoDataUrl : "",
-                registerSettings.currency
-              );
-            },
-          },
-          {
-            label: "Sale details",
-            icon: <ReceiptText className="size-4" />,
-            run: () => {
-              setDetailSale(recordedSale);
-            },
-          },
-        ]
-      );
+
+
     } catch (error) {
       setOrderFeedback({
         message:
@@ -804,6 +774,14 @@ export default function App() {
               onCompleteSale={() => {
                 void handleCompleteSale();
               }}
+              onPrintReceipt={(sale) =>
+                printSaleReceipt(
+                  sale,
+                  stylingSettings.brandName,
+                  stylingSettings.logoMode === "custom" ? stylingSettings.logoDataUrl : "",
+                  registerSettings.currency
+                )
+              }
               onOpenEdit={() => setActivePanel("edit")}
               onOpenSettings={() => setActivePanel("settings")}
             />
@@ -874,7 +852,6 @@ export default function App() {
     <SaleDetailDialog
       sale={detailSale}
       currency={registerSettings.currency}
-      fpsEnabled={paymentSettings.fpsEnabled}
       onClose={() => setDetailSale(null)}
       onPrint={(sale) =>
         printSaleReceipt(

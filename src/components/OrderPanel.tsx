@@ -18,6 +18,7 @@ import {
   QrCode,
   Receipt,
   Trash2,
+  Printer
 } from "lucide-react";
 import { useEffect, useState } from "react";
 
@@ -42,17 +43,14 @@ import type {
   Product,
   RegisterSettings,
 } from "../pos-logic";
+import type { Sale } from "../pos-core.js";
 import { FpsQrDialog } from "./FpsQrDialog";
 import { OptionColorDot } from "./OptionListEditor";
 
 interface OrderFeedback {
   tone: "success" | "error";
   message: string;
-  sale?: {
-    orderNumber: number;
-    total: number;
-    itemCount: number;
-  };
+  sale?: Sale;
 }
 
 interface OrderPanelProps {
@@ -68,6 +66,7 @@ interface OrderPanelProps {
   onSetLineQuantity: (lineKey: string, nextQty: number) => void;
   onClearOrder: () => void;
   onCompleteSale: () => void;
+  onPrintReceipt: (sale: Sale) => void;
   onOpenEdit: () => void;
   onOpenSettings: () => void;
 }
@@ -117,6 +116,7 @@ export function OrderPanel({
   onSetLineQuantity,
   onClearOrder,
   onCompleteSale,
+  onPrintReceipt,
   onOpenEdit,
   onOpenSettings,
 }: OrderPanelProps) {
@@ -425,38 +425,56 @@ export function OrderPanel({
 
       {feedback ? (
         feedback.tone === "success" && feedback.sale ? (
-          <Button
-            type="button"
-            variant="outline"
-            className="border-app-accent-border bg-card h-auto w-full justify-between gap-2 rounded-xl px-3 py-2 text-left whitespace-normal shadow-sm"
-            onClick={() => {
-              const completed = feedback.sale;
-              if (!completed) {
-                return;
-              }
-              setFpsQrTarget({
-                amount: completed.total,
-                isCurrentCart: false,
-                itemCount: completed.itemCount,
-                orderNumber: completed.orderNumber,
-              });
-            }}
-          >
-            <Text as="span" size="xs" weight="medium" className="min-w-0">
-              {feedback.message}
-            </Text>
-            <Row
-              gap={1}
-              align="center"
-              wrap={false}
-              className="text-app-accent shrink-0"
+          <Row gap={2} align="stretch" wrap={false} className="w-full">
+            <Button
+              type="button"
+              variant="outline"
+              className="border-app-accent-border bg-card h-auto min-w-0 flex-1 justify-between gap-2 rounded-xl px-3 py-2 text-left whitespace-normal shadow-sm"
+              onClick={() => {
+                const completed = feedback.sale;
+                if (!completed) {
+                  return;
+                }
+                setFpsQrTarget({
+                  amount: completed.total,
+                  isCurrentCart: false,
+                  itemCount: completed.itemCount,
+                  orderNumber: completed.orderNumber,
+                });
+              }}
             >
-              <QrCode className="size-4" aria-hidden="true" />
-              <Text as="span" size="xs" weight="semibold">
-                Payment code
+              <Text as="span" size="xs" weight="medium" className="min-w-0">
+                {feedback.message}
               </Text>
-            </Row>
-          </Button>
+              <Row
+                gap={1}
+                align="center"
+                wrap={false}
+                className="text-app-accent shrink-0"
+              >
+                <QrCode className="size-4" aria-hidden="true" />
+                <Text as="span" size="xs" weight="semibold">
+                  Payment code
+                </Text>
+              </Row>
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              className="border-app-accent-border bg-card h-auto w-auto shrink-0 rounded-xl px-3 shadow-sm"
+              aria-label={`Print receipt for sale #${String(feedback.sale.orderNumber)}`}
+              onClick={() => {
+                const completed = feedback.sale;
+                if (!completed) {
+                  return;
+                }
+                onPrintReceipt(completed);
+              }}
+              icon={<Printer className="size-4" />}
+            >
+              {""}
+            </Button>
+          </Row>
         ) : (
           <Notice tone={feedback.tone} layout="inline">
             {feedback.message}
