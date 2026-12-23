@@ -1,4 +1,5 @@
 import { getBrandSlug } from "./brand.js";
+
 export const DEFAULT_CURRENCY = "USD";
 
 export const SUPPORTED_CURRENCIES = Object.freeze([
@@ -468,6 +469,29 @@ export function formatOptionsForCsv(options) {
     .join(" | ");
 }
 
+function parseOptionPriceToken(rawToken) {
+  const token = String(rawToken ?? "").trim();
+  if (token === "") {
+    return null;
+  }
+  // Matches: +1.50, +.50, +$1.50, +HK$10, $+1.50, HK$+10, +1,000.50, +1.50€, +10 HKD
+  const plusFirst =
+    /^\+\s*(?:[A-Za-z]{0,3}\s*[$€£¥₩฿]|[A-Za-z]{1,3}\s*)?((?:\.[0-9]+|[0-9][0-9,]*(?:\.[0-9]+)?))(?:\s*(?:[$€£¥₩฿]|[A-Za-z]{1,3}))?$/.exec(
+      token
+    );
+  if (plusFirst) {
+    return normalizeOptionPriceAdd(plusFirst[1].replaceAll(",", ""));
+  }
+  const currencyFirst =
+    /^(?:[A-Za-z]{0,3}\s*[$€£¥₩฿]|[A-Za-z]{1,3}\s*)\+\s*((?:\.[0-9]+|[0-9][0-9,]*(?:\.[0-9]+)?))(?:\s*(?:[$€£¥₩฿]|[A-Za-z]{1,3}))?$/.exec(
+      token
+    );
+  if (currencyFirst) {
+    return normalizeOptionPriceAdd(currencyFirst[1].replaceAll(",", ""));
+  }
+  return null;
+}
+
 export function parseOptionsFromCsv(raw) {
   const text = String(raw ?? "").trim();
   if (text === "") {
@@ -479,29 +503,65 @@ export function parseOptionsFromCsv(raw) {
     .filter((part) => part !== "");
   const draft = [];
   for (let i = 0; i < parts.length; i += 1) {
-    let remaining = parts[i];
+    let remaining = parts[i].trim();
     let color = "";
     let priceAdd = 0;
 
-    // Peel trailing optional metadata tokens: (#hex) and/or (+1.50) in either order.
+    // Peel trailing optional metadata in parentheses or bare +amount tokens, in any order:
+    // e.g. "Oat milk (+1.50) (#4a7c59)", "Oat milk (#4a7c59, +1.50)", "Oat milk +$1.50"
     let matchedToken = true;
     while (matchedToken) {
       matchedToken = false;
-      const colorMatch = /^(.*?)\s*\((#[0-9a-fA-F]{3}|#[0-9a-fA-F]{6})\)$/.exec(
-        remaining
-      );
-      if (colorMatch && color === "") {
-        color = normalizeOptionColor(colorMatch[2]);
-        remaining = colorMatch[1].trim();
-        matchedToken = true;
-        continue;
+
+      // Trailing parenthesized group: (#hex), (+1.50), (+1.50, #hex), (#hex +1.50), etc.
+      const parenMatch = /^(.*?)\s*\(([^()]+)\)\s*$/.exec(remaining);
+      if (parenMatch) {
+        const inner = parenMatch[2].trim();
+        const subTokens = inner
+          .split(/;\s*|,\s*(?=[+#])|,\s+(?=[A-Za-z$€£¥₩฿])|\s+(?=[+#])/)
+          .map((t) => t.trim())
+          .filter((t) => t !== "");
+        if (subTokens.length > 0) {
+          let nextColor = color;
+          let nextPrice = priceAdd;
+          let allRecognized = true;
+          for (const sub of subTokens) {
+            if (/^#[0-9a-fA-F]{3}$|^#[0-9a-fA-F]{6}$/.test(sub) && nextColor === "") {
+              nextColor = normalizeOptionColor(sub);
+            } else {
+              const parsedPrice = parseOptionPriceToken(sub);
+              if (parsedPrice !== null && nextPrice === 0) {
+                nextPrice = parsedPrice;
+              } else {
+                allRecognized = false;
+                break;
+              }
+            }
+          }
+          if (allRecognized) {
+            color = nextColor;
+            priceAdd = nextPrice;
+            remaining = parenMatch[1].trim();
+            matchedToken = true;
+            continue;
+          }
+        }
       }
-      const priceMatch =
-        /^(.*?)\s*\(\+\s*[^0-9+\-]*([0-9]+(?:\.[0-9]+)?)\)$/.exec(remaining);
-      if (priceMatch && priceAdd === 0) {
-        priceAdd = normalizeOptionPriceAdd(priceMatch[2]);
-        remaining = priceMatch[1].trim();
-        matchedToken = true;
+
+      // Trailing bare +amount token without parentheses: e.g. "Oat milk +1.50" or "Oat milk +HK$10"
+      if (priceAdd === 0) {
+        const barePriceMatch =
+          /^(.*?)\s+(\+\s*(?:[A-Za-z]{0,3}\s*[$€£¥₩฿]|[A-Za-z]{1,3}\s*)?(?:\.[0-9]+|[0-9][0-9,]*(?:\.[0-9]+)?)(?:\s*[$€£¥₩฿])?)\s*$/.exec(
+            remaining
+          );
+        if (barePriceMatch && barePriceMatch[1].trim() !== "") {
+          const parsedPrice = parseOptionPriceToken(barePriceMatch[2]);
+          if (parsedPrice !== null) {
+            priceAdd = parsedPrice;
+            remaining = barePriceMatch[1].trim();
+            matchedToken = true;
+          }
+        }
       }
     }
 
@@ -592,8 +652,9 @@ export function parseCsvRows(text) {
 function parseCsvPriceCell(raw) {
   const cleaned = String(raw ?? "")
     .trim()
-    .replace(/^\$/, "")
-    .replaceAll(",", "");
+    .replace(/^(?:[A-Za-z]{0,3}\s*[$€£¥₩฿]|RM\s*)/i, "")
+    .replaceAll(",", "")
+    .trim();
   return parsePriceInput(cleaned);
 }
 
@@ -641,6 +702,14 @@ export function parseMenuCsv(text) {
     }
     if (priceIdx === -1) {
       priceIdx = nameIdx === 0 ? 1 : 0;
+    }
+    if (
+      optionsIdx === -1 &&
+      nameIdx !== 3 &&
+      priceIdx !== 3 &&
+      categoryIdx !== 3
+    ) {
+      optionsIdx = 3;
     }
   } else {
     nameIdx = 0;

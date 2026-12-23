@@ -44,7 +44,7 @@ export function Progress({
       <span
         data-slot="badge"
         className={cn(
-          "inline-flex h-5 items-center gap-1.5 rounded-full px-2 text-xs font-medium",
+          "inline-flex min-h-5 shrink-0 items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap",
           variant === "secondary"
             ? "bg-secondary text-secondary-foreground"
             : "bg-primary text-primary-foreground",

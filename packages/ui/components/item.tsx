@@ -99,7 +99,7 @@ export function Item({
         {children}
       </div>
       {meta != null || actions != null ? (
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2 max-sm:w-full max-sm:justify-between">
           {meta}
           {actions}
         </div>

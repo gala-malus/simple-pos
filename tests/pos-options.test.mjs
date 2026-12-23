@@ -17,6 +17,7 @@ import {
   normalizeProductOptions,
   parseMenuCsv,
   parseOptionPriceAddInput,
+  parseOptionsFromCsv,
   parseProductOptionsJson,
   parseSalesCsv,
   serializeProductOptions,
@@ -140,5 +141,51 @@ describe("POS item single-selection options", () => {
     assert.equal(parsedSales.sales[0].items[1].optionId, "whole");
     assert.equal(parsedSales.sales[0].items[1].optionColor, undefined);
     assert.equal(parsedSales.sales[0].items[1].price, 6.5);
+  });
+
+  it("parses flexible option price add-on formats in menu CSV import", () => {
+    const cases = [
+      ["Oat milk (+1.50) (#4a7c59)", "Oat milk", "#4a7c59", 1.5],
+      ["Oat milk (#4a7c59) (+1.50)", "Oat milk", "#4a7c59", 1.5],
+      ["Oat milk (+1.50, #4a7c59)", "Oat milk", "#4a7c59", 1.5],
+      ["Oat milk (#4a7c59, +1.50)", "Oat milk", "#4a7c59", 1.5],
+      ["Oat milk (+$1.50)", "Oat milk", "", 1.5],
+      ["Oat milk ($+1.50)", "Oat milk", "", 1.5],
+      ["Large (+HK$10)", "Large", "", 10],
+      ["Large (HK$+10)", "Large", "", 10],
+      ["Large +2.50", "Large", "", 2.5],
+      ["Large +$2.50 (#0284c7)", "Large", "#0284c7", 2.5],
+      ["VIP (+ 1,000.50 )", "VIP", "", 1000.5],
+      ["Iced (16oz) (+1.50) (#0284c7)", "Iced (16oz)", "#0284c7", 1.5],
+    ];
+    for (const [input, expectedDesc, expectedColor, expectedPrice] of cases) {
+      const parsed = parseOptionsFromCsv(input);
+      assert.equal(parsed.length, 1, input);
+      assert.equal(parsed[0].description, expectedDesc, input);
+      assert.equal(parsed[0].color, expectedColor, input);
+      assert.equal(parsed[0].priceAdd, expectedPrice, input);
+    }
+
+    // Non-USD price cells and 4th column options even if header omits Options
+    const csv = [
+      "Name,Price,Category",
+      "Matcha Latte,HK$42.00,Drinks,\"Oat milk (+HK$6, #4a7c59) | Large +10\"",
+    ].join("\n");
+    const parsedCsv = parseMenuCsv(csv);
+    assert.equal(parsedCsv.errors.length, 0);
+    assert.equal(parsedCsv.items.length, 1);
+    assert.equal(parsedCsv.items[0].price, 42);
+    assert.equal(parsedCsv.items[0].options.length, 2);
+    assert.deepEqual(
+      parsedCsv.items[0].options.map((o) => ({
+        color: o.color,
+        description: o.description,
+        priceAdd: o.priceAdd,
+      })),
+      [
+        { color: "#4a7c59", description: "Oat milk", priceAdd: 6 },
+        { color: "", description: "Large", priceAdd: 10 },
+      ]
+    );
   });
 });
