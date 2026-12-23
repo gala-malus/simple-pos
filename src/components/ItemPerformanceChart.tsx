@@ -26,12 +26,15 @@ import type { Sale } from "../pos-logic";
 
 interface ItemPerformanceChartProps {
   sales: readonly Sale[];
+  /** Controlled date filter ("__all_dates__" or a YYYY-MM-DD sale day). */
+  dateFilter: string;
+  onDateFilterChange: (next: string) => void;
 }
 
 const CHART_SETTINGS_STORAGE_KEY = "pos:history-chart-settings:v1";
 let memoryChartSettings: ChartSettings = { ...DEFAULT_CHART_SETTINGS };
 
-function loadLocalChartSettings(): ChartSettings {
+export function loadLocalChartSettings(): ChartSettings {
   try {
     if (typeof window !== "undefined" && window.localStorage) {
       const saved = window.localStorage.getItem(CHART_SETTINGS_STORAGE_KEY);
@@ -61,6 +64,8 @@ function saveLocalChartSettings(next: ChartSettings): void {
   }
 }
 
+export { ALL_SALE_DATES };
+
 const CHART_WIDTH = 640;
 const CHART_HEIGHT = 230;
 const PAD_LEFT = 36;
@@ -80,7 +85,11 @@ const CHART_KIND_OPTIONS: readonly { label: string; value: ChartKind }[] = [
 
 const PERSONAL_PREF_ID = "history-chart";
 
-export function ItemPerformanceChart({ sales }: ItemPerformanceChartProps) {
+export function ItemPerformanceChart({
+  sales,
+  dateFilter,
+  onDateFilterChange,
+}: ItemPerformanceChartProps) {
   const app = useApp();
   const chartPrefsCollection = useCollection("chartPrefs");
   const canPersistPersonal =
@@ -88,9 +97,6 @@ export function ItemPerformanceChart({ sales }: ItemPerformanceChartProps) {
 
   const [initialSettings] = useState<ChartSettings>(() =>
     loadLocalChartSettings()
-  );
-  const [dateFilter, setDateFilter] = useState<string>(
-    initialSettings.dateFilter
   );
   const [chartKind, setChartKind] = useState<ChartKind>(
     initialSettings.chartKind
@@ -124,7 +130,6 @@ export function ItemPerformanceChart({ sales }: ItemPerformanceChartProps) {
     hydratedFromPersonalRef.current = true;
     setChartKind(savedPersonalPref.chartKind);
     setCumulative(savedPersonalPref.cumulative);
-    setDateFilter(savedPersonalPref.dateFilter);
     saveLocalChartSettings(savedPersonalPref);
   }, [savedPersonalPref]);
 
@@ -137,7 +142,6 @@ export function ItemPerformanceChart({ sales }: ItemPerformanceChartProps) {
     hydratedFromPersonalRef.current = true;
     setChartKind(next.chartKind);
     setCumulative(next.cumulative);
-    setDateFilter(next.dateFilter);
     saveLocalChartSettings(next);
     if (canPersistPersonal) {
       void chartPrefsCollection
@@ -292,11 +296,6 @@ export function ItemPerformanceChart({ sales }: ItemPerformanceChartProps) {
     0
   );
 
-  const dateFilterOptions = [
-    { label: `All days (${String(saleDates.length)})`, value: ALL_SALE_DATES },
-    ...saleDates.map((day) => ({ label: day, value: day })),
-  ];
-
   const chartKindAriaName =
     chartKind === "bar"
       ? "Grouped bar chart"
@@ -423,28 +422,7 @@ export function ItemPerformanceChart({ sales }: ItemPerformanceChartProps) {
                 />
               </Row>
 
-              {saleDates.length > 1 ? (
-                <Stack className="border-border-muted border-t pt-3">
-                  <Field
-                    label="Date"
-                    control={(field) => (
-                      <Choice
-                        {...field}
-                        label="Filter chart by date"
-                        value={effectiveDateFilter}
-                        options={dateFilterOptions}
-                        onValueChange={(next) => {
-                          updateChartSettings({
-                            dateFilter: next ?? ALL_SALE_DATES,
-                          });
-                          setHoveredHourIndex(null);
-                          setLockedHourIndex(null);
-                        }}
-                      />
-                    )}
-                  />
-                </Stack>
-              ) : null}
+
             </Stack>
           }
         />

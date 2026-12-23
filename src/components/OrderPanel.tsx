@@ -67,6 +67,7 @@ interface OrderPanelProps {
   onClearOrder: () => void;
   onCompleteSale: () => void;
   onPrintReceipt: (sale: Sale) => void;
+  onOpenSale: (sale: Sale) => void;
   onOpenEdit: () => void;
   onOpenSettings: () => void;
 }
@@ -117,6 +118,7 @@ export function OrderPanel({
   onClearOrder,
   onCompleteSale,
   onPrintReceipt,
+  onOpenSale,
   onOpenEdit,
   onOpenSettings,
 }: OrderPanelProps) {
@@ -425,56 +427,72 @@ export function OrderPanel({
 
       {feedback ? (
         feedback.tone === "success" && feedback.sale ? (
-          <Row gap={2} align="stretch" wrap={false} className="w-full">
-            <Button
-              type="button"
-              variant="outline"
-              className="border-app-accent-border bg-card h-auto min-w-0 flex-1 justify-between gap-2 rounded-xl px-3 py-2 text-left whitespace-normal shadow-sm"
-              onClick={() => {
+          <div
+            role="button"
+            tabIndex={0}
+            className="border-app-accent-border bg-card flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl px-3 py-2 text-left shadow-sm transition-colors hover:bg-accent/50"
+            onClick={() => {
+              const completed = feedback.sale;
+              if (!completed) {
+                return;
+              }
+              onOpenSale(completed);
+            }}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
                 const completed = feedback.sale;
-                if (!completed) {
-                  return;
+                if (completed) {
+                  onOpenSale(completed);
                 }
-                setFpsQrTarget({
-                  amount: completed.total,
-                  isCurrentCart: false,
-                  itemCount: completed.itemCount,
-                  orderNumber: completed.orderNumber,
-                });
-              }}
-            >
-              <Text as="span" size="xs" weight="medium" className="min-w-0">
-                {feedback.message}
-              </Text>
-              <Row
-                gap={1}
-                align="center"
-                wrap={false}
-                className="text-app-accent shrink-0"
+              }
+            }}
+          >
+            <Text as="span" size="xs" weight="medium" className="min-w-0">
+              {feedback.message}
+            </Text>
+            <Row gap={1} align="center" wrap={false} className="shrink-0">
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="text-app-accent"
+                onClick={(event: unknown) => {
+                  (event as { stopPropagation: () => void }).stopPropagation();
+                  const completed = feedback.sale;
+                  if (!completed) {
+                    return;
+                  }
+                  onPrintReceipt(completed);
+                }}
+                icon={<Printer className="size-4" />}
               >
-                <QrCode className="size-4" aria-hidden="true" />
-                <Text as="span" size="xs" weight="semibold">
-                  Payment code
-                </Text>
-              </Row>
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              className="border-app-accent-border bg-card h-auto w-auto shrink-0 rounded-xl px-3 shadow-sm"
-              aria-label={`Print receipt for sale #${String(feedback.sale.orderNumber)}`}
-              onClick={() => {
-                const completed = feedback.sale;
-                if (!completed) {
-                  return;
-                }
-                onPrintReceipt(completed);
-              }}
-              icon={<Printer className="size-4" />}
-            >
-              {""}
-            </Button>
-          </Row>
+                Receipt
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="text-app-accent"
+                onClick={(event: unknown) => {
+                  (event as { stopPropagation: () => void }).stopPropagation();
+                  const completed = feedback.sale;
+                  if (!completed) {
+                    return;
+                  }
+                  setFpsQrTarget({
+                    amount: completed.total,
+                    isCurrentCart: false,
+                    itemCount: completed.itemCount,
+                    orderNumber: completed.orderNumber,
+                  });
+                }}
+                icon={<QrCode className="size-4" />}
+              >
+                Payment code
+              </Button>
+            </Row>
+          </div>
         ) : (
           <Notice tone={feedback.tone} layout="inline">
             {feedback.message}

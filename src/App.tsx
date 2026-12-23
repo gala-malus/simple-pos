@@ -782,6 +782,7 @@ export default function App() {
                   registerSettings.currency
                 )
               }
+              onOpenSale={(sale) => setDetailSale(sale)}
               onOpenEdit={() => setActivePanel("edit")}
               onOpenSettings={() => setActivePanel("settings")}
             />

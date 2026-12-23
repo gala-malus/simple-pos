@@ -17,7 +17,7 @@ import { Stack } from "@goodwork/ui/components/stack";
 import { Table } from "@goodwork/ui/components/table";
 import { Text } from "@goodwork/ui/components/text";
 import { Download, Minus, Pencil, Plus, Printer, Trash2, Upload } from "lucide-react";
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 
 import {
   addProductToOrderLines,
@@ -41,7 +41,12 @@ import type {
   Product,
   Sale,
 } from "../pos-logic";
+import {
+  ALL_SALE_DATES,
+  loadLocalChartSettings,
+} from "./ItemPerformanceChart";
 import { ItemPerformanceChart } from "./ItemPerformanceChart";
+import { collectSaleDates } from "../history-chart-core.js";
 import { OptionColorDot } from "./OptionListEditor";
 
 export type SalesImportMode = "append" | "replace";
@@ -106,7 +111,9 @@ export function HistoryPanel({
   const [clearingAll, setClearingAll] = useState(false);
   const [clearAllError, setClearAllError] = useState<string | null>(null);
 
-  const [period, setPeriod] = useState<"all" | "today" | "7d" | "30d">("all");
+  const [dateFilter, setDateFilter] = useState<string>(
+    () => loadLocalChartSettings().dateFilter
+  );
   const [visibleCount, setVisibleCount] = useState(20);
 
   const [importOpen, setImportOpen] = useState(false);
@@ -120,6 +127,18 @@ export function HistoryPanel({
 
   const totalRevenue = roundMoney(
     sales.reduce((sum, sale) => sum + sale.total, 0)
+  );
+
+  const saleDates = useMemo(() => collectSaleDates(sales), [sales]);
+  const filteredSales = useMemo(
+    () =>
+      dateFilter === ALL_SALE_DATES
+        ? sales
+        : sales.filter((sale) => sale.createdAt.slice(0, 10) === dateFilter),
+    [sales, dateFilter]
+  );
+  const filteredRevenue = roundMoney(
+    filteredSales.reduce((sum, sale) => sum + sale.total, 0)
   );
   const editTotal = calculateOrderTotal(editLines);
   const editCount = calculateItemCount(editLines);
@@ -358,32 +377,36 @@ export function HistoryPanel({
             Past sales
           </Text>
           <Text size="xs" tone="muted" font="mono" live>
-            {sales.length} {sales.length === 1 ? "sale" : "sales"} ·{" "}
-            {formatMoney(totalRevenue, currency)} total
+            {filteredSales.length} {filteredSales.length === 1 ? "sale" : "sales"} ·{" "}
+            {formatMoney(filteredRevenue, currency)} total
           </Text>
         </Stack>
 
-        <Row gap={1} align="center" wrap>
-          {([
-            ["all", "All time"],
-            ["today", "Today"],
-            ["7d", "7 days"],
-            ["30d", "30 days"],
-          ] as const).map(([value, label]) => (
-            <Button
-              key={value}
-              type="button"
-              variant={period === value ? "accent" : "outline"}
-              size="xs"
-              onClick={() => {
-                setPeriod(value);
-                setVisibleCount(20);
-              }}
-            >
-              {label}
-            </Button>
-          ))}
-        </Row>
+        <label className="flex shrink-0 items-center gap-2">
+          <Text as="span" size="xs" tone="muted">
+            Period
+          </Text>
+          <select
+            value={dateFilter}
+            onChange={(event) => {
+              setDateFilter(event.target.value);
+              setVisibleCount(20);
+            }}
+            className="border-border bg-card h-7 rounded-md px-2 text-xs"
+            aria-label="Filter history by date"
+          >
+            <option value={ALL_SALE_DATES}>
+              All days ({String(saleDates.length)})
+            </option>
+            {saleDates.map((day) => (
+              <option key={day} value={day}>
+                {day}
+              </option>
+            ))}
+          </select>
+        </label>
+
+
 
         <Row gap={2} align="center">
           <Button
@@ -442,7 +465,14 @@ export function HistoryPanel({
         </Stack>
       ) : (
         <Stack gap={4}>
-          <ItemPerformanceChart sales={sales} />
+          <ItemPerformanceChart
+            sales={sales}
+            dateFilter={dateFilter}
+            onDateFilterChange={(next) => {
+              setDateFilter(next);
+              setVisibleCount(20);
+            }}
+          />
 
           <Stack className="border-border-muted overflow-hidden rounded-xl border">
           <Table>
@@ -469,23 +499,7 @@ export function HistoryPanel({
               </tr>
             </thead>
             <tbody className="divide-border-muted divide-y">
-              {(() => {
-                const periodStart = (() => {
-                  if (period === "all") return null;
-                  const now = new Date();
-                  if (period === "today") {
-                    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-                    return d.getTime();
-                  }
-                  const days = period === "7d" ? 7 : 30;
-                  return now.getTime() - days * 24 * 60 * 60 * 1000;
-                })();
-                const filtered = periodStart
-                  ? sales.filter((sale) => new Date(sale.createdAt).getTime() >= periodStart)
-                  : sales;
-                const visible = filtered.slice(0, visibleCount);
-                const remaining = filtered.length - visible.length;
-                return visible.map((sale) => {
+              {filteredSales.slice(0, visibleCount).map((sale) => {
                 const time = formatSaleDateParts(sale.createdAt);
                 return (
                   <tr
@@ -497,7 +511,7 @@ export function HistoryPanel({
                     onKeyDown={(event) => {
                       if (event.key === "Enter" || event.key === " ") {
                         event.preventDefault();
-                        setQrSale(sale);
+                        onOpenSale(sale);
                       }
                     }}
                   >
@@ -559,41 +573,21 @@ export function HistoryPanel({
                     </td>
                   </tr>
                 );
-              });
-              })()}
+              })}
             </tbody>
           </Table>
-          {(() => {
-            const periodStart = (() => {
-              if (period === "all") return null;
-              const now = new Date();
-              if (period === "today") {
-                const d = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-                return d.getTime();
-              }
-              const days = period === "7d" ? 7 : 30;
-              return now.getTime() - days * 24 * 60 * 60 * 1000;
-            })();
-            const shown = periodStart
-              ? sales.filter((s) => new Date(s.createdAt).getTime() >= periodStart).slice(0, visibleCount).length
-              : Math.min(visibleCount, sales.length);
-            const remaining = (periodStart
-              ? sales.filter((s) => new Date(s.createdAt).getTime() >= periodStart)
-              : sales
-            ).length - shown;
-            return remaining > 0 ? (
-              <div className="pt-3 text-center">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setVisibleCount((n) => n + 20)}
-                >
-                  Show more ({String(remaining)} more)
-                </Button>
-              </div>
-            ) : null;
-          })()}
+          {filteredSales.length > visibleCount ? (
+            <div className="pt-3 text-center">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setVisibleCount((n) => n + 20)}
+              >
+                Show more ({String(filteredSales.length - visibleCount)} more)
+              </Button>
+            </div>
+          ) : null}
           </Stack>
         </Stack>
       )}
