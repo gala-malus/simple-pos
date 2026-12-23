@@ -587,14 +587,26 @@ export function OrderPanel({
                       <Row
                         justify="between"
                         align="center"
-                        gap={2}
+                        gap={1.5}
+                        wrap
                         className="w-full"
                       >
-                        <Text as="span" size="sm" font="mono" tone="muted">
+                        <Text
+                          as="span"
+                          size="sm"
+                          font="mono"
+                          tone="muted"
+                          className="shrink-0 whitespace-nowrap"
+                        >
                           {formatMoney(product.price, currency)}
                         </Text>
                         {activeOpts ? (
-                          <Row gap={1} align="center" wrap={false}>
+                          <Row
+                            gap={1}
+                            align="center"
+                            wrap={false}
+                            className="shrink-0"
+                          >
                             {swatchColors.map((hex, swatchIndex) => (
                               <OptionColorDot
                                 key={`${hex}-${String(swatchIndex)}`}
@@ -602,7 +614,12 @@ export function OrderPanel({
                                 size="xs"
                               />
                             ))}
-                            <Text as="span" size="xs" tone="subtle">
+                            <Text
+                              as="span"
+                              size="xs"
+                              tone="subtle"
+                              className="whitespace-nowrap"
+                            >
                               {product.options.length}{" "}
                               {product.options.length === 1 ? "opt" : "opts"}
                             </Text>

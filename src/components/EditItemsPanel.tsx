@@ -157,6 +157,12 @@ export function EditItemsPanel({
       ? { errors: [], items: [] }
       : parseMenuCsv(importCsvText);
 
+  const importOptionPriceCount = parsedImport.items.reduce(
+    (sum, item) =>
+      sum + item.options.filter((opt) => opt.priceAdd > 0).length,
+    0
+  );
+
   const importNewCategoryCount = (() => {
     const names = new Set<string>();
     for (const item of parsedImport.items) {
@@ -198,7 +204,7 @@ export function EditItemsPanel({
       return;
     }
     const filename = buildMenuExportFilename();
-    const csv = `\uFEFF${buildMenuCsv(products)}`;
+    const csv = `﻿${buildMenuCsv(products)}`;
     try {
       await saveTextFile(filename, csv, "text/csv;charset=utf-8");
       const message = `Exported ${String(products.length)} ${products.length === 1 ? "item" : "items"} to ${filename}.`;
@@ -959,14 +965,29 @@ export function EditItemsPanel({
                   as="li"
                   key={product.id}
                   variant="row"
-                  className="px-3 py-2.5"
+                  className="flex-wrap gap-x-3 gap-y-2 px-3 py-2.5 sm:flex-nowrap"
                   title={
-                    <Row gap={2} align="center" wrap>
-                      <Text as="span" size="sm" weight="medium" truncate>
+                    <Row
+                      gap={2}
+                      align="center"
+                      wrap
+                      className="min-w-0 flex-1"
+                    >
+                      <Text
+                        as="span"
+                        size="sm"
+                        weight="medium"
+                        className="min-w-0 break-words"
+                      >
                         {product.name}
                       </Text>
                       {product.category !== "" ? (
-                        <Progress kind="badge" variant="secondary" size="sm">
+                        <Progress
+                          kind="badge"
+                          variant="secondary"
+                          size="sm"
+                          className="shrink-0 whitespace-nowrap"
+                        >
                           {product.category}
                         </Progress>
                       ) : null}
@@ -975,10 +996,10 @@ export function EditItemsPanel({
                           kind="badge"
                           variant="secondary"
                           size="sm"
-                          className="gap-1.5"
+                          className="shrink-0 gap-1.5 whitespace-nowrap"
                         >
                           {swatchColors.length > 0 ? (
-                            <span className="inline-flex items-center gap-0.5">
+                            <span className="inline-flex shrink-0 items-center gap-0.5">
                               {swatchColors.map((hex, swatchIndex) => (
                                 <OptionColorDot
                                   key={`${hex}-${String(swatchIndex)}`}
@@ -988,7 +1009,7 @@ export function EditItemsPanel({
                               ))}
                             </span>
                           ) : null}
-                          <span>
+                          <span className="whitespace-nowrap">
                             {product.options.length}{" "}
                             {product.options.length === 1
                               ? "option"
@@ -999,7 +1020,13 @@ export function EditItemsPanel({
                     </Row>
                   }
                   meta={
-                    <Text as="span" size="sm" font="mono" tone="muted">
+                    <Text
+                      as="span"
+                      size="sm"
+                      font="mono"
+                      tone="muted"
+                      className="shrink-0 whitespace-nowrap"
+                    >
                       {formatMoney(product.price, currency)}
                     </Text>
                   }
@@ -1152,6 +1179,9 @@ export function EditItemsPanel({
                   {parsedImport.items.length === 1 ? "item" : "items"}
                   {importNewCategoryCount > 0
                     ? ` · ${String(importNewCategoryCount)} new ${importNewCategoryCount === 1 ? "category" : "categories"}`
+                    : ""}
+                  {importOptionPriceCount > 0
+                    ? ` · ${String(importOptionPriceCount)} option price ${importOptionPriceCount === 1 ? "add-on" : "add-ons"}`
                     : ""}
                 </Text>
                 {parsedImport.errors.length > 0 ? (
