@@ -150,6 +150,7 @@ export interface BackupFile {
   app: "simple-pos";
   version: 1;
   exportedAt: string;
+  kind?: "backup" | "settings";
   collections: Record<string, Array<{ id: string; value: unknown }>>;
 }
 
@@ -157,7 +158,9 @@ export function registerCollection(name: string): void {
   KNOWN_COLLECTIONS.add(name);
 }
 
-export async function exportAllData(): Promise<BackupFile> {
+export async function exportAllData(
+  only?: readonly string[]
+): Promise<BackupFile> {
   const names = new Set<string>([...KNOWN_COLLECTIONS]);
   for (let i = 0; i < window.localStorage.length; i += 1) {
     const key = window.localStorage.key(i);
@@ -167,6 +170,7 @@ export async function exportAllData(): Promise<BackupFile> {
   }
   const collections: Record<string, Array<{ id: string; value: unknown }>> = {};
   for (const name of names) {
+    if (only && !only.includes(name)) continue;
     try {
       const raw = window.localStorage.getItem(STORAGE_PREFIX + name);
       const parsed = raw ? JSON.parse(raw) : [];

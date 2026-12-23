@@ -25,7 +25,13 @@ import {
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
-import { readBackupFile } from "../backup";
+import {
+  readBackupFile,
+  readSettingsFile,
+  exportSettingsFile,
+  settingsSummary,
+  restoreFromBackup,
+} from "../backup";
 import { saveTextFile, SaveCancelledError } from "../file-save";
 import { toast } from "../toast";
 import { parseFpsIdentifier } from "../fps-qr.js";
@@ -345,15 +351,15 @@ export function SettingsPanel({
     message: string;
   } | null>(null);
 
-  // Import styling dialog state
+  // Import settings dialog state
   const [importOpen, setImportOpen] = useState(false);
-  const [importJsonText, setImportJsonText] = useState("");
   const [importFileName, setImportFileName] = useState<string | null>(null);
-  const [importingStyling, setImportingStyling] = useState(false);
+  const [importBackup, setImportBackup] = useState<BackupFile | null>(null);
+  const [importingSettings, setImportingSettings] = useState(false);
   const [importError, setImportError] = useState<string | null>(null);
+  const settingsInputRef = useRef<HTMLInputElement>(null);
 
   const logoInputRef = useRef<HTMLInputElement>(null);
-  const stylingImportInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     setCurrencyDraft(registerSettings.currency);
@@ -450,9 +456,6 @@ export function SettingsPanel({
     stylingSettings.brandName === DEFAULT_STYLING.brandName &&
     stylingSettings.logoMode === DEFAULT_STYLING.logoMode &&
     !isStylingDirty;
-
-  const parsedImport =
-    importJsonText.trim() !== "" ? parseStylingJson(importJsonText) : null;
 
   async function handlePaymentSubmit() {
     if (!canWrite || savingPayment) {
@@ -600,28 +603,24 @@ export function SettingsPanel({
     setStylingNotice(null);
   }
 
-  async function handleExportStyling() {
-    const filename = buildStylingExportFilename();
-    const json = serializeStylingJson(draftStyling);
+  async function handleExportSettings() {
     try {
-      await saveTextFile(filename, json, "application/json");
-      const message = `Exported styling to ${filename}.`;
-      setStylingNotice({ message, tone: "success" });
+      const { filename } = await exportSettingsFile();
+      const message = `Exported settings to ${filename}.`;
       toast(message, "success");
+      setBackupNotice({ tone: "success", text: message });
     } catch (error) {
       if (error instanceof SaveCancelledError) return;
       const message =
-        error instanceof Error ? error.message : "Could not export styling.";
-      setStylingNotice({ message, tone: "error" });
+        error instanceof Error ? error.message : "Could not export settings.";
       toast(message, "error");
     }
   }
 
   function openImportDialog() {
-    setImportJsonText("");
     setImportFileName(null);
+    setImportBackup(null);
     setImportError(null);
-    setStylingNotice(null);
     setImportOpen(true);
   }
 
@@ -629,43 +628,45 @@ export function SettingsPanel({
     if (!file) {
       return;
     }
+    setImportError(null);
+    setImportBackup(null);
+    setImportFileName(file.name);
     try {
-      const content = await file.text();
-      setImportJsonText(content);
-      setImportFileName(file.name);
-      setImportError(null);
-    } catch {
-      setImportError("Could not read that file. Make sure it is a JSON file.");
+      const backup = await readSettingsFile(file);
+      setImportBackup(backup);
+    } catch (error) {
+      setImportError(
+        error instanceof Error ? error.message : "Could not read that file."
+      );
     }
   }
 
-  async function handleConfirmImportStyling() {
-    if (!canWrite || importingStyling) {
+  async function handleConfirmImportSettings() {
+    if (!canWrite || importingSettings || !importBackup) {
       return;
     }
-    const checked = parseStylingJson(importJsonText);
-    if (!checked.ok) {
-      setImportError(checked.error);
-      return;
-    }
-    setImportingStyling(true);
+    setImportingSettings(true);
     setImportError(null);
     try {
-      await onSaveStylingSettings(checked.styling);
-      setImportOpen(false);
-      setStylingNotice({
-        message: `Imported and applied styling for "${checked.styling.brandName}".`,
-        tone: "success",
-      });
+      const result = restoreFromBackup(importBackup);
+      const message = `Imported settings: ${result.imported.join(", ")}.`;
+      toast(message, "success");
+      setBackupNotice({ tone: "success", text: message });
+      resetRestoreDialogForSettings();
     } catch (error) {
       setImportError(
-        error instanceof Error
-          ? error.message
-          : "Could not import styling. Try again."
+        error instanceof Error ? error.message : "Could not import settings."
       );
     } finally {
-      setImportingStyling(false);
+      setImportingSettings(false);
     }
+  }
+
+  function resetRestoreDialogForSettings() {
+    setImportOpen(false);
+    setImportBackup(null);
+    setImportFileName(null);
+    setImportError(null);
   }
 
   return (
@@ -807,27 +808,7 @@ export function SettingsPanel({
               Styling
             </Text>
           </Row>
-          <Row gap={2} align="center">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={!canWrite || importingStyling || savingStyling}
-              onClick={openImportDialog}
-              icon={<Upload className="size-4" />}
-            >
-              Import styling
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => { void handleExportStyling(); }}
-              icon={<Download className="size-4" />}
-            >
-              Export styling
-            </Button>
-          </Row>
+
         </Row>
 
         <StylingPreviewCard styling={draftStyling} currency={currencyDraft} />
@@ -1222,25 +1203,24 @@ export function SettingsPanel({
         mode="dialog"
         open={importOpen}
         onOpenChange={(open) => {
-          if (!open && !importingStyling) {
+          if (!open && !importingSettings) {
             setImportOpen(false);
             setImportError(null);
           }
         }}
-        title="Import styling"
-        description="Upload a previously exported styling JSON file or paste JSON below."
+        title="Import settings"
+        description="Upload a settings file exported from Simple POS. Only settings change — items, categories, and sales stay untouched."
         body={
           <Stack gap={4}>
             <Row gap={2} align="center">
               <Input
-                ref={stylingImportInputRef}
+                ref={settingsInputRef}
                 type="file"
-                accept=".json,application/json,text/plain"
+                accept=".json,application/json"
                 className="sr-only"
-                aria-label="Choose styling JSON file"
+                aria-label="Choose settings file"
                 onChange={(event) => {
-                  const file = event.target.files?.[0];
-                  void handleImportFileSelected(file);
+                  void handleImportFileSelected(event.target.files?.[0]);
                   event.target.value = "";
                 }}
               />
@@ -1248,11 +1228,11 @@ export function SettingsPanel({
                 type="button"
                 variant="outline"
                 size="sm"
-                disabled={importingStyling}
-                onClick={() => stylingImportInputRef.current?.click()}
+                disabled={importingSettings}
+                onClick={() => settingsInputRef.current?.click()}
                 icon={<Upload className="size-4" />}
               >
-                Choose JSON file
+                Choose settings file
               </Button>
               {importFileName ? (
                 <Text as="span" size="xs" tone="muted" truncate>
@@ -1261,41 +1241,31 @@ export function SettingsPanel({
               ) : null}
             </Row>
 
-            <Field
-              label="Styling JSON"
-              hint='Example: {"backgroundColor":"#fef3c7","textColor":"#78350f","brandName":"Matcha Pop-Up"}'
-              control={(field) => (
-                <Input
-                  {...field}
-                  kind="textarea"
-                  rows={6}
-                  placeholder={
-                    '{\n  "backgroundColor": "#fef3c7",\n  "textColor": "#78350f",\n  "brandName": "Matcha Pop-Up",\n  "logoMode": "none"\n}'
-                  }
-                  value={importJsonText}
-                  disabled={importingStyling}
-                  onChange={(event) => {
-                    setImportJsonText(event.target.value);
-                    setImportError(null);
-                  }}
-                />
-              )}
-            />
-
-            {parsedImport && parsedImport.ok ? (
-              <Stack gap={2}>
-                <Text size="xs" tone="muted">
-                  Preview of imported styling:
-                </Text>
-                <StylingPreviewCard
-                  styling={parsedImport.styling}
-                  currency={currencyDraft}
-                />
+            {importBackup ? (
+              <Stack
+                gap={2}
+                pad={3}
+                className="border-border-muted bg-raised rounded-lg border"
+              >
+                {(() => {
+                  const s = settingsSummary(importBackup);
+                  const rows: Array<[string, string]> = [];
+                  if (s.brandName !== null) rows.push(["Shop name", s.brandName]);
+                  if (s.currency !== null) rows.push(["Currency", s.currency]);
+                  if (s.fpsEnabled !== null)
+                    rows.push(["FPS QR", s.fpsEnabled ? "On" : "Off"]);
+                  return rows.map(([label, value]) => (
+                    <Row key={label} justify="between" align="center" gap={3}>
+                      <Text size="xs" tone="muted">
+                        {label}
+                      </Text>
+                      <Text size="xs" weight="medium">
+                        {value}
+                      </Text>
+                    </Row>
+                  ));
+                })()}
               </Stack>
-            ) : parsedImport && !parsedImport.ok ? (
-              <Notice tone="warning" layout="inline">
-                {parsedImport.error}
-              </Notice>
             ) : null}
 
             {importError ? (
@@ -1310,7 +1280,8 @@ export function SettingsPanel({
             <Button
               type="button"
               variant="ghost"
-              disabled={importingStyling}
+              size="sm"
+              disabled={importingSettings}
               onClick={() => {
                 setImportOpen(false);
                 setImportError(null);
@@ -1321,32 +1292,29 @@ export function SettingsPanel({
             <Button
               type="button"
               variant="accent"
-              disabled={
-                !canWrite ||
-                importingStyling ||
-                !parsedImport ||
-                !parsedImport.ok
-              }
+              size="sm"
+              disabled={!canWrite || importingSettings || !importBackup}
               onClick={() => {
-                void handleConfirmImportStyling();
+                void handleConfirmImportSettings();
               }}
               icon={
-                importingStyling ? (
+                importingSettings ? (
                   <Progress
                     kind="spinner"
                     size="sm"
-                    label="Applying imported styling"
+                    label="Applying imported settings"
                   />
                 ) : (
                   <Check className="size-4" />
                 )
               }
             >
-              {importingStyling ? "Applying…" : "Apply styling"}
+              {importingSettings ? "Applying…" : "Apply settings"}
             </Button>
           </FormActions>
         }
       />
+
       <Stack
         as="section"
         gap={4}
@@ -1446,6 +1414,29 @@ export function SettingsPanel({
             }}
           >
             Restore from backup…
+          </Button>
+        </Row>
+        <Row gap={2} align="center">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            icon={<Download className="size-4" />}
+            onClick={() => {
+              void handleExportSettings();
+            }}
+          >
+            Export settings
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={!canWrite}
+            icon={<Upload className="size-4" />}
+            onClick={openImportDialog}
+          >
+            Import settings…
           </Button>
         </Row>
 

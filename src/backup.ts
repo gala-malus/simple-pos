@@ -69,3 +69,49 @@ export async function currentDataCounts(): Promise<Record<string, number>> {
   const all = await exportAllData();
   return backupCounts(all);
 }
+
+export async function exportSettingsFile(): Promise<{
+  outcome: "saved" | "shared" | "downloaded";
+  filename: string;
+}> {
+  const all = await exportAllData(["settings", "styling"]);
+  const payload: BackupFile = { ...all, kind: "settings" };
+  const json = JSON.stringify(payload, null, 2);
+  const filename = `${getBrandSlug()}-settings-${todayStamp()}.json`;
+  const outcome = await saveTextFile(filename, json, "application/json");
+  return { outcome, filename };
+}
+
+export async function readSettingsFile(file: File): Promise<BackupFile> {
+  const backup = await readBackupFile(file);
+  const names = Object.keys(backup.collections ?? {});
+  if (!names.some((name) => name === "settings" || name === "styling")) {
+    throw new Error(
+      "That file has no settings in it. Use a full backup file with Restore instead."
+    );
+  }
+  return backup;
+}
+
+export function settingsSummary(backup: BackupFile): {
+  currency: string | null;
+  fpsEnabled: boolean | null;
+  brandName: string | null;
+} {
+  const settingsRecords = backup.collections?.settings ?? [];
+  const paymentEntry =
+    settingsRecords.find((r) => r?.id === "payment") ?? settingsRecords[0];
+  const value = (paymentEntry?.value ?? {}) as {
+    currency?: unknown;
+    fpsEnabled?: unknown;
+  };
+  const stylingRecords = backup.collections?.styling ?? [];
+  const brandEntry =
+    stylingRecords.find((r) => r?.id === "brand") ?? stylingRecords[0];
+  const brand = (brandEntry?.value ?? {}) as { brandName?: unknown };
+  return {
+    currency: typeof value.currency === "string" ? value.currency : null,
+    fpsEnabled: typeof value.fpsEnabled === "boolean" ? value.fpsEnabled : null,
+    brandName: typeof brand.brandName === "string" ? brand.brandName : null,
+  };
+}
