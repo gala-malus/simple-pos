@@ -1,3 +1,4 @@
+import { isBackupStale } from "../backup";
 import { Button } from "@goodwork/ui/components/button";
 import { Choice } from "@goodwork/ui/components/choice";
 import { Field } from "@goodwork/ui/components/field";
@@ -59,6 +60,8 @@ interface HistoryPanelProps {
     records: readonly ImportedSale[],
     mode: SalesImportMode
   ) => Promise<number>;
+  lastBackupAt: string | null;
+  storagePercent: number | null;
 }
 
 export function HistoryPanel({
@@ -68,6 +71,8 @@ export function HistoryPanel({
   paymentSettings,
   defaultCashier,
   canWrite,
+  lastBackupAt,
+  storagePercent,
   onOpenOrder,
   onOpenSettings,
   onUpdateSale,
@@ -324,6 +329,21 @@ export function HistoryPanel({
 
   return (
     <Stack pad={4} gap={4} grow>
+      {canWrite && (isBackupStale(lastBackupAt) || (storagePercent != null && storagePercent >= 80)) ? (
+        <Notice
+          tone="warning"
+          layout="block"
+          actions={
+            <Button variant="outline" size="sm" onClick={onOpenSettings}>
+              Open backup settings
+            </Button>
+          }
+        >
+          {(storagePercent != null && storagePercent >= 80)
+            ? "Browser storage is almost full — download a backup before data is lost."
+            : "No recent backup — download one from Settings → Data & backup."}
+        </Notice>
+      ) : null}
       <Row justify="between" align="center" gap={3}>
         <Stack gap={1}>
           <Text as="h2" size="base" weight="semibold">

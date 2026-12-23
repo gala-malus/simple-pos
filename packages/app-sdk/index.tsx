@@ -6,6 +6,14 @@ import { useEffect, useMemo, useSyncExternalStore } from "react";
  */
 
 const STORAGE_PREFIX = "pos-collection:";
+const KNOWN_COLLECTIONS = new Set<string>([
+  "categories",
+  "products",
+  "sales",
+  "settings",
+  "styling",
+  "chartPrefs",
+]);
 const listeners = new Map();
 const cache = new Map();
 
@@ -66,6 +74,7 @@ function subscribe(name, fn) {
 }
 
 export function useCollection(name) {
+  KNOWN_COLLECTIONS.add(name);
   const subscribeFn = useMemo(
     () => (onChange) => subscribe(name, onChange),
     [name]
@@ -132,4 +141,69 @@ export function useSurfaceColor(color) {
       if (meta) meta.setAttribute("content", color.trim());
     }
   }, [color]);
+}
+
+
+/* ================= Backup export / restore ================= */
+
+export interface BackupFile {
+  app: "simple-pos";
+  version: 1;
+  exportedAt: string;
+  collections: Record<string, Array<{ id: string; value: unknown }>>;
+}
+
+export function registerCollection(name: string): void {
+  KNOWN_COLLECTIONS.add(name);
+}
+
+export async function exportAllData(): Promise<BackupFile> {
+  const names = new Set<string>([...KNOWN_COLLECTIONS]);
+  for (let i = 0; i < window.localStorage.length; i += 1) {
+    const key = window.localStorage.key(i);
+    if (key && key.startsWith(STORAGE_PREFIX)) {
+      names.add(key.slice(STORAGE_PREFIX.length));
+    }
+  }
+  const collections: Record<string, Array<{ id: string; value: unknown }>> = {};
+  for (const name of names) {
+    try {
+      const raw = window.localStorage.getItem(STORAGE_PREFIX + name);
+      const parsed = raw ? JSON.parse(raw) : [];
+      collections[name] = Array.isArray(parsed) ? parsed : [];
+    } catch {
+      collections[name] = [];
+    }
+  }
+  return {
+    app: "simple-pos",
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    collections,
+  };
+}
+
+export interface ImportResult {
+  imported: string[];
+  skipped: string[];
+}
+
+export function importAllData(data: BackupFile): ImportResult {
+  if (data?.app !== "simple-pos" || typeof data.collections !== "object") {
+    throw new Error("Not a Simple POS backup file");
+  }
+  const imported: string[] = [];
+  const skipped: string[] = [];
+  for (const [name, records] of Object.entries(data.collections)) {
+    if (!Array.isArray(records)) {
+      skipped.push(name);
+      continue;
+    }
+    cache.set(name, JSON.parse(JSON.stringify(records)));
+    persistCollection(name);
+    snapshots.delete(name);
+    notify(name);
+    imported.push(name);
+  }
+  return { imported, skipped };
 }

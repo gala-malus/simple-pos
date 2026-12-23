@@ -1,4 +1,5 @@
 import { useApp, useCollection, useSurfaceColor } from "@goodwork/app-sdk";
+import type { BackupFile } from "@goodwork/app-sdk";
 import "./theme.css";
 import { AppFrame } from "@goodwork/ui/components/app-frame";
 import { Button } from "@goodwork/ui/components/button";
@@ -47,6 +48,14 @@ import type {
   StylingSettings,
 } from "./pos-logic";
 import { getContrastTextColor } from "./styling-core.js";
+import {
+  exportBackupFile,
+  getLastBackupAt,
+  isBackupStale,
+  markBackedUp,
+  readBackupFile,
+  restoreFromBackup,
+} from "./backup";
 
 type PanelId = "order" | "edit" | "history" | "settings";
 
@@ -136,6 +145,60 @@ export default function App() {
   } | null>(null);
 
   const canWrite = app.role === "editor" && app.connection === "connected";
+
+  const [lastBackupAt, setLastBackupAt] = useState<string | null>(() => {
+    try {
+      return window.localStorage.getItem("simple-pos-last-backup-at");
+    } catch {
+      return null;
+    }
+  });
+  const [storagePercent, setStoragePercent] = useState<number | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    const update = async () => {
+      try {
+        const estimate = await navigator.storage?.estimate?.();
+        if (cancelled) return;
+        if (estimate && estimate.quota) {
+          const pct = Math.round(((estimate.usage ?? 0) / estimate.quota) * 100);
+          setStoragePercent(Number.isFinite(pct) ? pct : null);
+        }
+      } catch {
+        /* estimate unavailable */
+      }
+    };
+    void update();
+    return () => {
+      cancelled = true;
+    };
+  }, [lastBackupAt, sales]);
+
+  async function handleBackup(): Promise<"saved" | "downloaded"> {
+    const outcome = await exportBackupFile();
+    const stamp = new Date().toISOString();
+    try {
+      window.localStorage.setItem("simple-pos-last-backup-at", stamp);
+    } catch {
+      /* ignore */
+    }
+    setLastBackupAt(stamp);
+    return outcome;
+  }
+
+  async function handleRestoreBackup(file: File): Promise<void> {
+    const text = await file.text();
+    const backup = JSON.parse(text) as BackupFile;
+    restoreFromBackup(backup);
+    const stamp = new Date().toISOString();
+    try {
+      window.localStorage.setItem("simple-pos-last-backup-at", stamp);
+    } catch {
+      /* ignore */
+    }
+    setLastBackupAt(stamp);
+  }
 
   function handleAddUnit(productId: string, optionId?: string) {
     setOrderFeedback(null);
@@ -645,6 +708,8 @@ export default function App() {
               onDeleteSale={handleDeleteSale}
               onClearAllSales={handleClearAllSales}
               onImportSales={handleImportSales}
+              lastBackupAt={lastBackupAt}
+              storagePercent={storagePercent}
             />
           ) : null}
 
@@ -657,6 +722,10 @@ export default function App() {
               onSavePaymentSettings={handleSavePaymentSettings}
               onSaveRegisterSettings={handleSaveRegisterSettings}
               onSaveStylingSettings={handleSaveStylingSettings}
+              lastBackupAt={lastBackupAt}
+              storagePercent={storagePercent}
+              onBackup={handleBackup}
+              onRestoreBackup={handleRestoreBackup}
             />
           ) : null}
         </Stack>
