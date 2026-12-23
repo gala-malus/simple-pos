@@ -32,6 +32,7 @@ import {
   filterProductsByCategory,
   formatMoney,
   formatOrderLineLabel,
+  getEffectiveUnitPrice,
   getOrderLineKey,
   hasActiveOptions,
 } from "../pos-logic";
@@ -201,6 +202,14 @@ export function OrderPanel({
     pickerProductId !== null
       ? (products.find((product) => product.id === pickerProductId) ?? null)
       : null;
+  const selectedPickerOption =
+    pickerProduct && selectedOptionId !== null
+      ? (pickerProduct.options.find((opt) => opt.id === selectedOptionId) ??
+        null)
+      : null;
+  const pickerDisplayPrice = pickerProduct
+    ? getEffectiveUnitPrice(pickerProduct.price, selectedPickerOption)
+    : 0;
 
   function handleProductTap(product: Product) {
     if (hasActiveOptions(product)) {
@@ -808,7 +817,7 @@ export function OrderPanel({
         title={pickerProduct ? pickerProduct.name : "Select option"}
         description={
           pickerProduct
-            ? `Choose one option before adding to cart · ${formatMoney(pickerProduct.price, currency)}`
+            ? `Choose one option before adding to cart · ${formatMoney(pickerDisplayPrice, currency)}`
             : "Choose one option before adding to cart."
         }
         body={
@@ -841,12 +850,30 @@ export function OrderPanel({
                         {option.description}
                       </Text>
                     </Row>
-                    {isSelected ? (
-                      <Check
-                        className="text-app-accent size-4 shrink-0"
-                        aria-hidden="true"
-                      />
-                    ) : null}
+                    <Row
+                      gap={2}
+                      align="center"
+                      wrap={false}
+                      className="shrink-0"
+                    >
+                      {option.priceAdd > 0 ? (
+                        <Text
+                          as="span"
+                          size="xs"
+                          font="mono"
+                          weight="medium"
+                          tone="muted"
+                        >
+                          +{formatMoney(option.priceAdd, currency)}
+                        </Text>
+                      ) : null}
+                      {isSelected ? (
+                        <Check
+                          className="text-app-accent size-4 shrink-0"
+                          aria-hidden="true"
+                        />
+                      ) : null}
+                    </Row>
                   </Button>
                 );
               })}
@@ -871,7 +898,9 @@ export function OrderPanel({
               disabled={!canWrite || selectedOptionId === null}
               onClick={handleConfirmOption}
             >
-              Add to cart
+              {selectedPickerOption
+                ? `Add to cart · ${formatMoney(pickerDisplayPrice, currency)}`
+                : "Add to cart"}
             </Button>
           </FormActions>
         }

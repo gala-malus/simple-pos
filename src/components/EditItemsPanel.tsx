@@ -198,7 +198,7 @@ export function EditItemsPanel({
       return;
     }
     const filename = buildMenuExportFilename();
-    const csv = `﻿${buildMenuCsv(products)}`;
+    const csv = `\uFEFF${buildMenuCsv(products)}`;
     try {
       await saveTextFile(filename, csv, "text/csv;charset=utf-8");
       const message = `Exported ${String(products.length)} ${products.length === 1 ? "item" : "items"} to ${filename}.`;
@@ -733,6 +733,7 @@ export function EditItemsPanel({
               <OptionListEditor
                 enabled={optionsEnabledDraft}
                 options={optionsDraft}
+                currency={currency}
                 disabled={!canWrite || adding}
                 error={optionsError}
                 onEnabledChange={(next) => {
@@ -883,6 +884,7 @@ export function EditItemsPanel({
                           <OptionListEditor
                             enabled={editOptionsEnabled}
                             options={editOptions}
+                            currency={currency}
                             disabled={isBusy}
                             onEnabledChange={(next) => {
                               setEditOptionsEnabled(next);
@@ -1099,14 +1101,14 @@ export function EditItemsPanel({
 
             <Field
               label="CSV content"
-              hint="Example: Matcha Latte,6.50,Drinks,Oat milk (#d97706) | Whole milk"
+              hint="Example: Matcha Latte,6.50,Drinks,Oat milk (+1.00) (#d97706) | Whole milk"
               control={(field) => (
                 <Input
                   {...field}
                   kind="textarea"
                   rows={5}
                   placeholder={
-                    "Name,Price,Category,Options\nEspresso,3.50,Drinks,\nMatcha Latte,6.50,Drinks,Oat milk (#d97706) | Whole milk"
+                    "Name,Price,Category,Options\nEspresso,3.50,Drinks,\nMatcha Latte,6.50,Drinks,Oat milk (+1.00) (#d97706) | Whole milk"
                   }
                   value={importCsvText}
                   disabled={importing}
