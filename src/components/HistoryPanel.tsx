@@ -137,6 +137,16 @@ export function HistoryPanel({
   const filteredRevenue = roundMoney(
     filteredSales.reduce((sum, sale) => sum + sale.total, 0)
   );
+
+  // The date filter persists across reloads (chart preference). If it points at
+  // a day that no longer has sales, it would silently empty the table while the
+  // selector displays "All days" — reset it instead.
+  useEffect(() => {
+    if (dateFilter !== ALL_SALE_DATES && !saleDates.includes(dateFilter)) {
+      setDateFilter(ALL_SALE_DATES);
+      setVisibleCount(20);
+    }
+  }, [dateFilter, saleDates]);
   const editTotal = calculateOrderTotal(editLines);
   const editCount = calculateItemCount(editLines);
 
