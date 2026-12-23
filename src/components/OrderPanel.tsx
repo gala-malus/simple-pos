@@ -455,8 +455,10 @@ export function OrderPanel({
               <Button
                 type="button"
                 variant="ghost"
-                size="sm"
+                size="icon-sm"
                 className="text-app-accent"
+                aria-label={`Print receipt for sale #${String(feedback.sale.orderNumber)}`}
+                title="Print receipt"
                 onClick={(event: unknown) => {
                   (event as { stopPropagation: () => void }).stopPropagation();
                   const completed = feedback.sale;
@@ -466,14 +468,14 @@ export function OrderPanel({
                   onPrintReceipt(completed);
                 }}
                 icon={<Printer className="size-4" />}
-              >
-                Receipt
-              </Button>
+              />
               <Button
                 type="button"
                 variant="ghost"
-                size="sm"
+                size="icon-sm"
                 className="text-app-accent"
+                aria-label={`Show payment code for sale #${String(feedback.sale.orderNumber)}`}
+                title="Payment code"
                 onClick={(event: unknown) => {
                   (event as { stopPropagation: () => void }).stopPropagation();
                   const completed = feedback.sale;
@@ -488,9 +490,7 @@ export function OrderPanel({
                   });
                 }}
                 icon={<QrCode className="size-4" />}
-              >
-                Payment code
-              </Button>
+              />
             </Row>
           </div>
         ) : (
