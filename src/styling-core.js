@@ -1,3 +1,4 @@
+import { getBrandSlug } from "./brand.js";
 export const DEFAULT_STYLING = Object.freeze({
   backgroundColor: "#b3e5fc",
   brandName: "Simple POS",
@@ -102,7 +103,7 @@ export function buildStylingExportFilename(now = new Date()) {
   const year = now.getFullYear();
   const month = String(now.getMonth() + 1).padStart(2, "0");
   const day = String(now.getDate()).padStart(2, "0");
-  return `pos-styling-${String(year)}-${month}-${day}.json`;
+  return `${getBrandSlug()}-styling-${String(year)}-${month}-${day}.json`;
 }
 
 export function serializeStylingJson(styling) {

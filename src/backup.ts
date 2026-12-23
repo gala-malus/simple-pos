@@ -1,6 +1,8 @@
 import type { BackupFile } from "@goodwork/app-sdk";
 import type { ImportResult } from "@goodwork/app-sdk";
 import { exportAllData, importAllData } from "@goodwork/app-sdk";
+import { getBrandSlug } from "./brand.js";
+import { saveTextFile } from "./file-save";
 
 export const LAST_BACKUP_KEY = "simple-pos-last-backup-at";
 export const BACKUP_STALE_DAYS = 7;
@@ -34,46 +36,12 @@ function todayStamp(): string {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
 
-export async function exportBackupFile(): Promise<"saved" | "downloaded"> {
+export async function exportBackupFile(): Promise<{ outcome: "saved" | "shared" | "downloaded"; filename: string }> {
   const backup: BackupFile = await exportAllData();
   const json = JSON.stringify(backup, null, 2);
-  const filename = `simple-pos-backup-${todayStamp()}.json`;
-  const picker = (
-    window as unknown as {
-      showSaveFilePicker?: (options: unknown) => Promise<{
-        createWritable: () => Promise<{
-          write: (data: unknown) => Promise<void>;
-          close: () => Promise<void>;
-        }>;
-      }>;
-    }
-  ).showSaveFilePicker;
-  if (typeof picker === "function") {
-    const handle = await picker({
-      suggestedName: filename,
-      types: [
-        {
-          description: "Simple POS backup",
-          accept: { "application/json": [".json"] },
-        },
-      ],
-    });
-    const writable = await handle.createWritable();
-    await writable.write(json);
-    await writable.close();
-    return "saved";
-  }
-  // Fallback: plain download (File System Access API unavailable).
-  const blob = new Blob([json], { type: "application/json" });
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement("a");
-  anchor.href = url;
-  anchor.download = filename;
-  document.body.appendChild(anchor);
-  anchor.click();
-  anchor.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-  return "downloaded";
+  const filename = `${getBrandSlug()}-backup-${todayStamp()}.json`;
+  const outcome = await saveTextFile(filename, json, "application/json");
+  return { outcome, filename };
 }
 
 export async function readBackupFile(file: File): Promise<BackupFile> {

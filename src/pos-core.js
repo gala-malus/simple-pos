@@ -1,3 +1,4 @@
+import { getBrandSlug } from "./brand.js";
 export const DEFAULT_CURRENCY = "USD";
 
 export const SUPPORTED_CURRENCIES = Object.freeze([
@@ -408,14 +409,14 @@ export function buildExportFilename(now = new Date()) {
   const year = now.getFullYear();
   const month = String(now.getMonth() + 1).padStart(2, "0");
   const day = String(now.getDate()).padStart(2, "0");
-  return `pos-sales-${String(year)}-${month}-${day}.csv`;
+  return `${getBrandSlug()}-sales-${String(year)}-${month}-${day}.csv`;
 }
 
 export function buildMenuExportFilename(now = new Date()) {
   const year = now.getFullYear();
   const month = String(now.getMonth() + 1).padStart(2, "0");
   const day = String(now.getDate()).padStart(2, "0");
-  return `pos-menu-${String(year)}-${month}-${day}.csv`;
+  return `${getBrandSlug()}-menu-${String(year)}-${month}-${day}.csv`;
 }
 
 export function formatOptionsForCsv(options) {

@@ -25,8 +25,9 @@ import {
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
-import { triggerJsonDownload } from "../csv-download";
 import { readBackupFile } from "../backup";
+import { saveTextFile, SaveCancelledError } from "../file-save";
+import { toast } from "../toast";
 import { parseFpsIdentifier } from "../fps-qr.js";
 import { BRAND_LOGO_SRC } from "../logo-data";
 import {
@@ -58,7 +59,7 @@ interface SettingsPanelProps {
   onSaveStylingSettings: (next: StylingSettings) => Promise<void>;
   lastBackupAt: string | null;
   storagePercent: number | null;
-  onBackup: () => Promise<"saved" | "downloaded">;
+  onBackup: () => Promise<{ outcome: "saved" | "shared" | "downloaded"; filename: string }>;
   onRestoreBackup: (backup: BackupFile) => Promise<void>;
 }
 
@@ -271,20 +272,21 @@ export function SettingsPanel({
     setBackingUp(true);
     setBackupNotice(null);
     try {
-      const outcome = await onBackup();
-      setBackupNotice({
-        tone: "success",
-        text:
-          outcome === "saved"
-            ? "Backup saved to your chosen file."
-            : "Backup downloaded — find it in your downloads folder.",
-      });
+      const { outcome, filename } = await onBackup();
+      const message =
+        outcome === "saved"
+          ? `Backup saved to ${filename}.`
+          : outcome === "shared"
+            ? `Backup ready — ${filename}.`
+            : `Backup downloaded as ${filename}.`;
+      setBackupNotice({ tone: "success", text: message });
+      toast(message, "success");
     } catch (error) {
       if ((error as { name?: string })?.name !== "AbortError") {
-        setBackupNotice({
-          tone: "error",
-          text: error instanceof Error ? error.message : "Backup failed.",
-        });
+        const message =
+          error instanceof Error ? error.message : "Backup failed.";
+        setBackupNotice({ tone: "error", text: message });
+        toast(message, "error");
       }
     } finally {
       setBackingUp(false);
@@ -598,20 +600,20 @@ export function SettingsPanel({
     setStylingNotice(null);
   }
 
-  function handleExportStyling() {
+  async function handleExportStyling() {
     const filename = buildStylingExportFilename();
     const json = serializeStylingJson(draftStyling);
-    const ok = triggerJsonDownload(filename, json);
-    if (ok) {
-      setStylingNotice({
-        message: `Exported styling to ${filename}.`,
-        tone: "success",
-      });
-    } else {
-      setStylingNotice({
-        message: "Could not start the styling JSON download in this browser.",
-        tone: "error",
-      });
+    try {
+      await saveTextFile(filename, json, "application/json");
+      const message = `Exported styling to ${filename}.`;
+      setStylingNotice({ message, tone: "success" });
+      toast(message, "success");
+    } catch (error) {
+      if (error instanceof SaveCancelledError) return;
+      const message =
+        error instanceof Error ? error.message : "Could not export styling.";
+      setStylingNotice({ message, tone: "error" });
+      toast(message, "error");
     }
   }
 
@@ -820,7 +822,7 @@ export function SettingsPanel({
               type="button"
               variant="outline"
               size="sm"
-              onClick={handleExportStyling}
+              onClick={() => { void handleExportStyling(); }}
               icon={<Download className="size-4" />}
             >
               Export styling

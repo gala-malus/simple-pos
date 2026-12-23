@@ -49,6 +49,8 @@ import type {
 } from "./pos-logic";
 import { getContrastTextColor } from "./styling-core.js";
 import { syncPwaIdentity } from "./pwa-meta";
+import { subscribeToasts } from "./toast";
+import type { ToastItem } from "./toast";
 import {
   exportBackupFile,
   getLastBackupAt,
@@ -90,6 +92,43 @@ function useCompactHeader(): boolean {
   }, []);
 
   return compact;
+}
+
+function Toaster() {
+  const [items, setItems] = useState<ToastItem[]>([]);
+  useEffect(() => {
+    return subscribeToasts((t) => {
+      setItems((prev) => [...prev.slice(-3), t]);
+      window.setTimeout(() => {
+        setItems((prev) => prev.filter((x) => x.id !== t.id));
+      }, 4500);
+    });
+  }, []);
+  if (items.length === 0) return null;
+  return (
+    <div
+      className="pointer-events-none fixed bottom-4 right-4 z-[100] flex w-72 flex-col gap-2"
+      role="status"
+      aria-live="polite"
+    >
+      {items.map((t) => (
+        <div
+          key={t.id}
+          className="pointer-events-auto rounded-lg px-3 py-2 text-sm shadow-lg"
+          style={{
+            background: "var(--card, #ffffff)",
+            color: "var(--card-foreground, #1a1a1a)",
+            border: "1px solid var(--border, #e5e5e5)",
+            borderLeft: `4px solid ${
+              t.tone === "error" ? "#dc2626" : t.tone === "success" ? "#16a34a" : "#2563eb"
+            }`,
+          }}
+        >
+          {t.text}
+        </div>
+      ))}
+    </div>
+  );
 }
 
 export default function App() {
@@ -186,8 +225,8 @@ export default function App() {
     };
   }, [lastBackupAt, sales]);
 
-  async function handleBackup(): Promise<"saved" | "downloaded"> {
-    const outcome = await exportBackupFile();
+  async function handleBackup(): Promise<{ outcome: "saved" | "shared" | "downloaded"; filename: string }> {
+    const result = await exportBackupFile();
     const stamp = new Date().toISOString();
     try {
       window.localStorage.setItem("simple-pos-last-backup-at", stamp);
@@ -195,7 +234,7 @@ export default function App() {
       /* ignore */
     }
     setLastBackupAt(stamp);
-    return outcome;
+    return result;
   }
 
   async function handleRestoreBackup(backup: BackupFile): Promise<void> {
@@ -553,6 +592,7 @@ export default function App() {
   ];
 
   return (
+    <>
     <AppFrame
       layout={{
         aside: null,
@@ -740,5 +780,7 @@ export default function App() {
         </Stack>
       }
     />
+    <Toaster />
+    </>
   );
 }

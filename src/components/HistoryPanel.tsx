@@ -1,4 +1,6 @@
 import { isBackupStale } from "../backup";
+import { saveTextFile, SaveCancelledError } from "../file-save";
+import { toast } from "../toast";
 import { Button } from "@goodwork/ui/components/button";
 import { Choice } from "@goodwork/ui/components/choice";
 import { Field } from "@goodwork/ui/components/field";
@@ -15,7 +17,6 @@ import { Text } from "@goodwork/ui/components/text";
 import { Download, Minus, Pencil, Plus, Trash2, Upload } from "lucide-react";
 import { useRef, useState } from "react";
 
-import { triggerCsvDownload } from "../csv-download";
 import {
   addProductToOrderLines,
   buildExportFilename,
@@ -137,23 +138,23 @@ export function HistoryPanel({
     parsedImport.sales.reduce((sum, sale) => sum + sale.total, 0)
   );
 
-  function handleExportCsv() {
+  async function handleExportCsv() {
     if (sales.length === 0) {
       return;
     }
     const filename = buildExportFilename();
-    const csv = buildSalesCsv(sales);
-    const ok = triggerCsvDownload(filename, csv);
-    if (ok) {
-      setStatusNotice({
-        message: `Exported ${String(sales.length)} ${sales.length === 1 ? "sale" : "sales"} to ${filename}.`,
-        tone: "success",
-      });
-    } else {
-      setStatusNotice({
-        message: "Could not start the CSV download in this browser.",
-        tone: "error",
-      });
+    const csv = `﻿${buildSalesCsv(sales)}`;
+    try {
+      await saveTextFile(filename, csv, "text/csv;charset=utf-8");
+      const message = `Exported ${String(sales.length)} ${sales.length === 1 ? "sale" : "sales"} to ${filename}.`;
+      setStatusNotice({ message, tone: "success" });
+      toast(message, "success");
+    } catch (error) {
+      if (error instanceof SaveCancelledError) return;
+      const message =
+        error instanceof Error ? error.message : "Could not export the CSV.";
+      setStatusNotice({ message, tone: "error" });
+      toast(message, "error");
     }
   }
 
@@ -369,7 +370,9 @@ export function HistoryPanel({
             variant="outline"
             size="sm"
             disabled={sales.length === 0}
-            onClick={handleExportCsv}
+            onClick={() => {
+              void handleExportCsv();
+            }}
             icon={<Download className="size-4" />}
           >
             Export CSV

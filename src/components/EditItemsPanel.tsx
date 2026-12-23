@@ -24,7 +24,8 @@ import {
 } from "lucide-react";
 import { useRef, useState } from "react";
 
-import { triggerCsvDownload } from "../csv-download";
+import { saveTextFile, SaveCancelledError } from "../file-save";
+import { toast } from "../toast";
 import {
   buildMenuCsv,
   buildMenuExportFilename,
@@ -192,23 +193,23 @@ export function EditItemsPanel({
       : null;
   }
 
-  function handleExportMenuCsv() {
+  async function handleExportMenuCsv() {
     if (products.length === 0) {
       return;
     }
     const filename = buildMenuExportFilename();
-    const csv = buildMenuCsv(products);
-    const ok = triggerCsvDownload(filename, csv);
-    if (ok) {
-      setMenuNotice({
-        message: `Exported ${String(products.length)} ${products.length === 1 ? "item" : "items"} to ${filename}.`,
-        tone: "success",
-      });
-    } else {
-      setMenuNotice({
-        message: "Could not start the menu CSV download in this browser.",
-        tone: "error",
-      });
+    const csv = `﻿${buildMenuCsv(products)}`;
+    try {
+      await saveTextFile(filename, csv, "text/csv;charset=utf-8");
+      const message = `Exported ${String(products.length)} ${products.length === 1 ? "item" : "items"} to ${filename}.`;
+      setMenuNotice({ message, tone: "success" });
+      toast(message, "success");
+    } catch (error) {
+      if (error instanceof SaveCancelledError) return;
+      const message =
+        error instanceof Error ? error.message : "Could not export the menu CSV.";
+      setMenuNotice({ message, tone: "error" });
+      toast(message, "error");
     }
   }
 
@@ -520,7 +521,9 @@ export function EditItemsPanel({
             variant="outline"
             size="sm"
             disabled={products.length === 0}
-            onClick={handleExportMenuCsv}
+            onClick={() => {
+              void handleExportMenuCsv();
+            }}
             icon={<Download className="size-4" />}
           >
             Export CSV
