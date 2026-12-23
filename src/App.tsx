@@ -48,6 +48,7 @@ import type {
   StylingSettings,
 } from "./pos-logic";
 import { getContrastTextColor } from "./styling-core.js";
+import { syncPwaIdentity } from "./pwa-meta";
 import {
   exportBackupFile,
   getLastBackupAt,
@@ -128,6 +129,16 @@ export default function App() {
     stylingSettings.backgroundColor,
     stylingSettings.headerColor,
     stylingSettings.textColor,
+  ]);
+
+  useEffect(() => {
+    syncPwaIdentity(stylingSettings);
+  }, [
+    stylingSettings.brandName,
+    stylingSettings.logoDataUrl,
+    stylingSettings.logoMode,
+    stylingSettings.backgroundColor,
+    stylingSettings.headerColor,
   ]);
 
   const compactHeader = useCompactHeader();
