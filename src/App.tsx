@@ -50,6 +50,9 @@ import type {
 import { getContrastTextColor } from "./styling-core.js";
 import { syncPwaIdentity } from "./pwa-meta";
 import { subscribeToasts } from "./toast";
+import { toast } from "./toast";
+import { buildReceiptHtml, printReceiptHtml } from "./receipt.js";
+import type { ReceiptSale } from "./receipt";
 import type { ToastItem } from "./toast";
 import {
   exportBackupFile,
@@ -92,6 +95,17 @@ function useCompactHeader(): boolean {
   }, []);
 
   return compact;
+}
+
+function printSaleReceipt(
+  sale: ReceiptSale,
+  shopName: string,
+  logoDataUrl: string,
+  currency: string
+) {
+  const html = buildReceiptHtml(sale, { shopName, logoDataUrl, currency });
+  const ok = printReceiptHtml(html);
+  toast(ok ? `Receipt for order ${sale.orderNumber ?? ""} sent to printer.` : "Could not open the print dialog.", ok ? "success" : "error");
 }
 
 function Toaster() {
@@ -759,6 +773,14 @@ export default function App() {
               onImportSales={handleImportSales}
               lastBackupAt={lastBackupAt}
               storagePercent={storagePercent}
+              onPrintReceipt={(sale) =>
+                printSaleReceipt(
+                  sale,
+                  stylingSettings.brandName,
+                  stylingSettings.logoMode === "custom" ? stylingSettings.logoDataUrl : "",
+                  registerSettings.currency
+                )
+              }
             />
           ) : null}
 

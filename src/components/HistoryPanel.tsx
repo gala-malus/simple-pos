@@ -1,5 +1,7 @@
 import { isBackupStale } from "../backup";
 import { saveTextFile, SaveCancelledError } from "../file-save";
+import { printReceiptHtml } from "../receipt.js";
+import type { ReceiptSale } from "../receipt";
 import { toast } from "../toast";
 import { Button } from "@goodwork/ui/components/button";
 import { Choice } from "@goodwork/ui/components/choice";
@@ -14,7 +16,7 @@ import { Row } from "@goodwork/ui/components/row";
 import { Stack } from "@goodwork/ui/components/stack";
 import { Table } from "@goodwork/ui/components/table";
 import { Text } from "@goodwork/ui/components/text";
-import { Download, Minus, Pencil, Plus, Trash2, Upload } from "lucide-react";
+import { Download, Minus, Pencil, Plus, Printer, Trash2, Upload } from "lucide-react";
 import { useRef, useState } from "react";
 
 import {
@@ -63,6 +65,7 @@ interface HistoryPanelProps {
   ) => Promise<number>;
   lastBackupAt: string | null;
   storagePercent: number | null;
+  onPrintReceipt: (sale: ReceiptSale) => void;
 }
 
 export function HistoryPanel({
@@ -74,6 +77,7 @@ export function HistoryPanel({
   canWrite,
   lastBackupAt,
   storagePercent,
+  onPrintReceipt,
   onOpenOrder,
   onOpenSettings,
   onUpdateSale,
@@ -487,6 +491,13 @@ export function HistoryPanel({
                       onKeyDown={(event) => event.stopPropagation()}
                     >
                       <Row gap={1} justify="end" wrap={false}>
+                        <Button
+                          variant="ghost"
+                          size="icon-sm"
+                          aria-label={`Print receipt #${String(sale.orderNumber)}`}
+                          onClick={() => onPrintReceipt(sale)}
+                          icon={<Printer className="size-3.5" />}
+                        />
                         <Button
                           variant="ghost"
                           size="icon-sm"
