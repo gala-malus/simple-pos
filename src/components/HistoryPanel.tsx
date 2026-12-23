@@ -143,7 +143,7 @@ export function HistoryPanel({
       return;
     }
     const filename = buildExportFilename();
-    const csv = `﻿${buildSalesCsv(sales)}`;
+    const csv = `\uFEFF${buildSalesCsv(sales)}`;
     try {
       await saveTextFile(filename, csv, "text/csv;charset=utf-8");
       const message = `Exported ${String(sales.length)} ${sales.length === 1 ? "sale" : "sales"} to ${filename}.`;
@@ -845,7 +845,10 @@ export function HistoryPanel({
                       <Choice
                         {...field}
                         options={selectedAddProduct.options.map((opt) => ({
-                          label: opt.description,
+                          label:
+                            opt.priceAdd > 0
+                              ? `${opt.description} (+${formatMoney(opt.priceAdd, currency)})`
+                              : opt.description,
                           value: opt.id,
                         }))}
                         value={effectiveAddOptionId}
