@@ -75,6 +75,38 @@ export function normalizeOptionColor(raw) {
   return "";
 }
 
+export function normalizeOptionPriceAdd(raw) {
+  if (raw === null || raw === undefined || raw === "") {
+    return 0;
+  }
+  const value = typeof raw === "number" ? raw : Number(String(raw).trim());
+  if (!Number.isFinite(value) || value <= 0 || value > 999_999.99) {
+    return 0;
+  }
+  return roundMoney(value);
+}
+
+export function parseOptionPriceAddInput(raw) {
+  const trimmed = String(raw ?? "").trim();
+  if (trimmed === "") {
+    return 0;
+  }
+  const value = Number(trimmed);
+  if (!Number.isFinite(value) || value < 0 || value > 999_999.99) {
+    return null;
+  }
+  return roundMoney(value);
+}
+
+export function getEffectiveUnitPrice(basePrice, option = null) {
+  const safeBase =
+    typeof basePrice === "number" && Number.isFinite(basePrice)
+      ? basePrice
+      : 0;
+  const addOn = option ? normalizeOptionPriceAdd(option.priceAdd) : 0;
+  return roundMoney(safeBase + addOn);
+}
+
 export function normalizeProductOptions(rawOptions) {
   if (!Array.isArray(rawOptions)) {
     return [];
@@ -93,13 +125,14 @@ export function normalizeProductOptions(rawOptions) {
       continue;
     }
     const color = normalizeOptionColor(entry.color ?? "");
+    const priceAdd = normalizeOptionPriceAdd(entry.priceAdd);
     const rawId = typeof entry.id === "string" ? entry.id.trim() : "";
     let id = rawId !== "" ? rawId : `opt-${String(index + 1)}`;
     while (seenIds.has(id)) {
       id = `${id}-${String(result.length + 1)}`;
     }
     seenIds.add(id);
-    result.push({ color, description, id });
+    result.push({ color, description, id, priceAdd });
   }
   return result;
 }
@@ -165,7 +198,7 @@ export function buildOrderLines(products, quantities) {
           optionColor: option.color || "",
           optionDescription: option.description,
           optionId: option.id,
-          price: product.price,
+          price: getEffectiveUnitPrice(product.price, option),
           productId: product.id,
           qty: optQty,
         });
@@ -232,7 +265,7 @@ export function addProductToOrderLines(lines, product, option = null) {
   const nextLine = {
     lineKey: targetKey,
     name: product.name,
-    price: roundMoney(product.price),
+    price: getEffectiveUnitPrice(product.price, option),
     productId: product.id,
     qty: 1,
   };
@@ -422,9 +455,16 @@ export function buildMenuExportFilename(now = new Date()) {
 export function formatOptionsForCsv(options) {
   const clean = normalizeProductOptions(options);
   return clean
-    .map((opt) =>
-      opt.color !== "" ? `${opt.description} (${opt.color})` : opt.description
-    )
+    .map((opt) => {
+      const segments = [opt.description];
+      if (opt.priceAdd > 0) {
+        segments.push(`(+${opt.priceAdd.toFixed(2)})`);
+      }
+      if (opt.color !== "") {
+        segments.push(`(${opt.color})`);
+      }
+      return segments.join(" ");
+    })
     .join(" | ");
 }
 
@@ -439,16 +479,39 @@ export function parseOptionsFromCsv(raw) {
     .filter((part) => part !== "");
   const draft = [];
   for (let i = 0; i < parts.length; i += 1) {
-    const part = parts[i];
-    const match = /^(.*?)\s*\((#[0-9a-fA-F]{3}|#[0-9a-fA-F]{6})\)$/.exec(part);
-    if (match) {
-      const description = match[1].trim();
-      const color = normalizeOptionColor(match[2]);
-      if (description !== "") {
-        draft.push({ color, description, id: `opt-${String(i + 1)}` });
+    let remaining = parts[i];
+    let color = "";
+    let priceAdd = 0;
+
+    // Peel trailing optional metadata tokens: (#hex) and/or (+1.50) in either order.
+    let matchedToken = true;
+    while (matchedToken) {
+      matchedToken = false;
+      const colorMatch = /^(.*?)\s*\((#[0-9a-fA-F]{3}|#[0-9a-fA-F]{6})\)$/.exec(
+        remaining
+      );
+      if (colorMatch && color === "") {
+        color = normalizeOptionColor(colorMatch[2]);
+        remaining = colorMatch[1].trim();
+        matchedToken = true;
+        continue;
       }
-    } else {
-      draft.push({ color: "", description: part, id: `opt-${String(i + 1)}` });
+      const priceMatch =
+        /^(.*?)\s*\(\+\s*[^0-9+\-]*([0-9]+(?:\.[0-9]+)?)\)$/.exec(remaining);
+      if (priceMatch && priceAdd === 0) {
+        priceAdd = normalizeOptionPriceAdd(priceMatch[2]);
+        remaining = priceMatch[1].trim();
+        matchedToken = true;
+      }
+    }
+
+    if (remaining !== "") {
+      draft.push({
+        color,
+        description: remaining,
+        id: `opt-${String(i + 1)}`,
+        priceAdd,
+      });
     }
   }
   return normalizeProductOptions(draft);
@@ -715,6 +778,7 @@ export function parseItemsSummaryToLines(
     const rawName = (match ? match[2] : part).trim();
 
     let matched = productByName.get(rawName.toLowerCase());
+    let matchedOption = null;
     let optionId = "";
     let optionDescription = "";
     let optionColor = "";
@@ -734,6 +798,7 @@ export function parseItemsSummaryToLines(
               )
             : null;
           if (foundOpt) {
+            matchedOption = foundOpt;
             optionId = foundOpt.id;
             optionDescription = foundOpt.description;
             optionColor = foundOpt.color || "";
@@ -751,7 +816,7 @@ export function parseItemsSummaryToLines(
         known: true,
         lineKey,
         name: matched.name,
-        price: roundMoney(matched.price),
+        price: getEffectiveUnitPrice(matched.price, matchedOption),
         productId: matched.id,
         qty,
       };

@@ -7,6 +7,7 @@ export interface ProductOption {
   id: string;
   description: string;
   color: string;
+  priceAdd: number;
 }
 
 export interface Product {
@@ -62,6 +63,12 @@ export function formatCurrencyAmount(
 export function roundMoney(amount: number): number;
 export function parsePriceInput(raw: string): number | null;
 export function normalizeOptionColor(raw: string): string;
+export function normalizeOptionPriceAdd(raw: unknown): number;
+export function parseOptionPriceAddInput(raw: string): number | null;
+export function getEffectiveUnitPrice(
+  basePrice: number,
+  option?: Pick<ProductOption, "priceAdd"> | null
+): number;
 export function normalizeProductOptions(rawOptions: unknown): ProductOption[];
 export function parseProductOptionsJson(raw: string): ProductOption[];
 export function serializeProductOptions(

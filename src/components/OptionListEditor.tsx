@@ -17,7 +17,12 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 
-import { normalizeOptionColor } from "../pos-logic";
+import {
+  formatMoney,
+  getCurrencyInfo,
+  normalizeOptionColor,
+  parseOptionPriceAddInput,
+} from "../pos-logic";
 import type { ProductOption } from "../pos-logic";
 
 const OPTION_COLOR_PRESETS: ReadonlyArray<{ hex: string; label: string }> = [
@@ -117,6 +122,7 @@ function ColorPickerRow({
 interface OptionListEditorProps {
   enabled: boolean;
   options: readonly ProductOption[];
+  currency: string;
   disabled: boolean;
   error?: string | null;
   onEnabledChange: (next: boolean) => void;
@@ -126,19 +132,29 @@ interface OptionListEditorProps {
 export function OptionListEditor({
   enabled,
   options,
+  currency,
   disabled,
   error = null,
   onEnabledChange,
   onOptionsChange,
 }: OptionListEditorProps) {
   const [draftDescription, setDraftDescription] = useState("");
+  const [draftPriceAdd, setDraftPriceAdd] = useState("");
   const [draftColor, setDraftColor] = useState("");
   const [draftError, setDraftError] = useState<string | null>(null);
+  const [draftPriceError, setDraftPriceError] = useState<string | null>(null);
 
   const [editingOptId, setEditingOptId] = useState<string | null>(null);
   const [editOptDesc, setEditOptDesc] = useState("");
+  const [editOptPriceAdd, setEditOptPriceAdd] = useState("");
   const [editOptColor, setEditOptColor] = useState("");
   const [editOptError, setEditOptError] = useState<string | null>(null);
+  const [editOptPriceError, setEditOptPriceError] = useState<string | null>(
+    null
+  );
+
+  const currencySymbol = getCurrencyInfo(currency).symbol;
+  const priceAddLabel = `Add to price (+${currencySymbol})`;
 
   function handleAddOption() {
     if (disabled) {
@@ -156,15 +172,23 @@ export function OptionListEditor({
       setDraftError("That option already exists on this item.");
       return;
     }
+    const parsedPriceAdd = parseOptionPriceAddInput(draftPriceAdd);
+    if (parsedPriceAdd === null) {
+      setDraftPriceError("Enter 0 or a positive amount.");
+      return;
+    }
     const nextOption: ProductOption = {
       color: normalizeOptionColor(draftColor),
       description: cleanDesc,
       id: crypto.randomUUID(),
+      priceAdd: parsedPriceAdd,
     };
     onOptionsChange([...options, nextOption]);
     setDraftDescription("");
+    setDraftPriceAdd("");
     setDraftColor("");
     setDraftError(null);
+    setDraftPriceError(null);
   }
 
   function handleRemoveOption(optionId: string) {
@@ -172,6 +196,7 @@ export function OptionListEditor({
     if (editingOptId === optionId) {
       setEditingOptId(null);
       setEditOptError(null);
+      setEditOptPriceError(null);
     }
   }
 
@@ -191,8 +216,12 @@ export function OptionListEditor({
   function startEditOption(option: ProductOption) {
     setEditingOptId(option.id);
     setEditOptDesc(option.description);
+    setEditOptPriceAdd(
+      option.priceAdd > 0 ? option.priceAdd.toFixed(2) : ""
+    );
     setEditOptColor(option.color);
     setEditOptError(null);
+    setEditOptPriceError(null);
   }
 
   function saveEditOption(optionId: string) {
@@ -210,6 +239,11 @@ export function OptionListEditor({
       setEditOptError("Another option already has that description.");
       return;
     }
+    const parsedPriceAdd = parseOptionPriceAddInput(editOptPriceAdd);
+    if (parsedPriceAdd === null) {
+      setEditOptPriceError("Enter 0 or a positive amount.");
+      return;
+    }
     onOptionsChange(
       options.map((opt) =>
         opt.id === optionId
@@ -217,12 +251,14 @@ export function OptionListEditor({
               ...opt,
               color: normalizeOptionColor(editOptColor),
               description: cleanDesc,
+              priceAdd: parsedPriceAdd,
             }
           : opt
       )
     );
     setEditingOptId(null);
     setEditOptError(null);
+    setEditOptPriceError(null);
   }
 
   return (
@@ -269,30 +305,64 @@ export function OptionListEditor({
                       className="block p-2.5"
                     >
                       <Stack gap={2}>
-                        <Field
-                          label="Option description"
-                          error={editOptError}
-                          control={(field) => (
-                            <Input
-                              {...field}
-                              kind="text"
-                              value={editOptDesc}
-                              disabled={disabled}
-                              onKeyDown={(event) => {
-                                if (event.key === "Enter") {
-                                  event.preventDefault();
-                                  saveEditOption(option.id);
-                                }
-                              }}
-                              onChange={(event) => {
-                                setEditOptDesc(event.target.value);
-                                if (editOptError !== null) {
-                                  setEditOptError(null);
-                                }
-                              }}
+                        <Row gap={2} align="start">
+                          <Stack grow className="min-w-36">
+                            <Field
+                              label="Option description"
+                              error={editOptError}
+                              control={(field) => (
+                                <Input
+                                  {...field}
+                                  kind="text"
+                                  value={editOptDesc}
+                                  disabled={disabled}
+                                  onKeyDown={(event) => {
+                                    if (event.key === "Enter") {
+                                      event.preventDefault();
+                                      saveEditOption(option.id);
+                                    }
+                                  }}
+                                  onChange={(event) => {
+                                    setEditOptDesc(event.target.value);
+                                    if (editOptError !== null) {
+                                      setEditOptError(null);
+                                    }
+                                  }}
+                                />
+                              )}
                             />
-                          )}
-                        />
+                          </Stack>
+                          <Stack className="w-44 shrink-0">
+                            <Field
+                              label={priceAddLabel}
+                              error={editOptPriceError}
+                              control={(field) => (
+                                <Input
+                                  {...field}
+                                  kind="number"
+                                  inputMode="decimal"
+                                  min="0"
+                                  step="0.01"
+                                  placeholder="Optional"
+                                  value={editOptPriceAdd}
+                                  disabled={disabled}
+                                  onKeyDown={(event) => {
+                                    if (event.key === "Enter") {
+                                      event.preventDefault();
+                                      saveEditOption(option.id);
+                                    }
+                                  }}
+                                  onChange={(event) => {
+                                    setEditOptPriceAdd(event.target.value);
+                                    if (editOptPriceError !== null) {
+                                      setEditOptPriceError(null);
+                                    }
+                                  }}
+                                />
+                              )}
+                            />
+                          </Stack>
+                        </Row>
                         <Stack gap={1}>
                           <Text as="span" size="xs" tone="muted">
                             Color (optional)
@@ -313,6 +383,7 @@ export function OptionListEditor({
                             onClick={() => {
                               setEditingOptId(null);
                               setEditOptError(null);
+                              setEditOptPriceError(null);
                             }}
                             icon={<X className="size-3.5" />}
                           >
@@ -347,6 +418,17 @@ export function OptionListEditor({
                         <Text as="span" size="sm" weight="medium" truncate>
                           {option.description}
                         </Text>
+                        {option.priceAdd > 0 ? (
+                          <Text
+                            as="span"
+                            size="xs"
+                            font="mono"
+                            weight="medium"
+                            tone="muted"
+                          >
+                            +{formatMoney(option.priceAdd, currency)}
+                          </Text>
+                        ) : null}
                         {option.color !== "" ? (
                           <Text as="span" size="xs" font="mono" tone="subtle">
                             {option.color}
@@ -400,8 +482,8 @@ export function OptionListEditor({
             </Stack>
           ) : (
             <Text size="xs" tone="muted">
-              No options yet. Add choices below (each has a description and an
-              optional color).
+              No options yet. Add choices below (each has a description, an
+              optional price add-on, and an optional color).
             </Text>
           )}
 
@@ -411,7 +493,7 @@ export function OptionListEditor({
             className="border-border-muted bg-background/40 rounded-lg border"
           >
             <Row gap={2} align="end">
-              <Stack grow>
+              <Stack grow className="min-w-36">
                 <Field
                   label="Option description"
                   error={draftError}
@@ -432,6 +514,36 @@ export function OptionListEditor({
                         setDraftDescription(event.target.value);
                         if (draftError !== null) {
                           setDraftError(null);
+                        }
+                      }}
+                    />
+                  )}
+                />
+              </Stack>
+              <Stack className="w-44 shrink-0">
+                <Field
+                  label={priceAddLabel}
+                  error={draftPriceError}
+                  control={(field) => (
+                    <Input
+                      {...field}
+                      kind="number"
+                      inputMode="decimal"
+                      min="0"
+                      step="0.01"
+                      placeholder="Optional"
+                      value={draftPriceAdd}
+                      disabled={disabled}
+                      onKeyDown={(event) => {
+                        if (event.key === "Enter") {
+                          event.preventDefault();
+                          handleAddOption();
+                        }
+                      }}
+                      onChange={(event) => {
+                        setDraftPriceAdd(event.target.value);
+                        if (draftPriceError !== null) {
+                          setDraftPriceError(null);
                         }
                       }}
                     />
