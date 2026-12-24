@@ -78,7 +78,7 @@ describe("Hong Kong FPS EMVCo QR payload", () => {
       fpsId: "pay@cideworks.com",
     });
     assert.ok(staticPayload.startsWith("000201010211"));
-    assert.ok(staticPayload.includes("0415pay@cideworks.com"));
+    assert.ok(staticPayload.includes("0417pay@cideworks.com"));
     assert.equal(staticPayload.includes("540"), false);
   });
 });
