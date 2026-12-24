@@ -1,12 +1,50 @@
 import { getBrandSlug } from "./brand.js";
 export const DEFAULT_STYLING = Object.freeze({
-  backgroundColor: "#b3e5fc",
+  accentColor: "#f94144",
+  backgroundColor: "#ffffff",
   brandName: "Simple POS",
   headerColor: "",
   logoDataUrl: "",
   logoMode: "default",
-  textColor: "#c2121f",
+  textColor: "#1f2937",
+  themeId: "classic",
 });
+
+/**
+ * Quick-apply theme presets. Light canvases only; each preset maps to the
+ * house five-colour palette (white canvas, neutral dark text, one accent).
+ * `themeId` is "" when the current colours do not match any preset (custom).
+ */
+export const THEME_PRESETS = Object.freeze([
+  Object.freeze({
+    id: "classic",
+    label: "Classic",
+    backgroundColor: "#ffffff",
+    textColor: "#1f2937",
+    accentColor: "#f94144",
+  }),
+  Object.freeze({
+    id: "blueprint",
+    label: "Blueprint",
+    backgroundColor: "#ffffff",
+    textColor: "#1f2937",
+    accentColor: "#277da1",
+  }),
+  Object.freeze({
+    id: "meadow",
+    label: "Meadow",
+    backgroundColor: "#ffffff",
+    textColor: "#1f2937",
+    accentColor: "#43aa8b",
+  }),
+  Object.freeze({
+    id: "harvest",
+    label: "Harvest",
+    backgroundColor: "#ffffff",
+    textColor: "#1f2937",
+    accentColor: "#b45309",
+  }),
+]);
 
 const VALID_LOGO_MODES = new Set(["default", "custom", "none"]);
 const MAX_LOGO_DATA_URL_LENGTH = 200_000;
@@ -57,6 +95,23 @@ export function getContrastTextColor(hex) {
   return luminance > 0.42 ? "#111827" : "#ffffff";
 }
 
+export function findThemePreset(themeId) {
+  return THEME_PRESETS.find((preset) => preset.id === themeId) ?? null;
+}
+
+/**
+ * Pick the preset that exactly matches the given colours, or "" for custom.
+ */
+export function matchThemePresetId(styling) {
+  const preset = THEME_PRESETS.find(
+    (entry) =>
+      entry.backgroundColor === styling.backgroundColor &&
+      entry.textColor === styling.textColor &&
+      entry.accentColor === styling.accentColor
+  );
+  return preset ? preset.id : "";
+}
+
 export function normalizeStyling(input) {
   const source = typeof input === "object" && input !== null ? input : {};
   const backgroundColor =
@@ -64,6 +119,12 @@ export function normalizeStyling(input) {
     DEFAULT_STYLING.backgroundColor;
   const textColor =
     normalizeHexColor(source.textColor) || DEFAULT_STYLING.textColor;
+  // No usable accent → follow the text colour. This keeps legacy styling
+  // (v1 records, v1 JSON exports, "accent matches text" setups) looking
+  // exactly as before; DEFAULT_STYLING carries an explicit accent so the
+  // fresh-install default never falls into this branch.
+  const accentColor =
+    normalizeHexColor(source.accentColor) || textColor;
   const headerColor = normalizeHexColor(source.headerColor ?? "");
   const rawBrandName =
     typeof source.brandName === "string"
@@ -89,13 +150,21 @@ export function normalizeStyling(input) {
     logoMode = "default";
   }
 
+  // themeId: only valid preset ids survive; anything else (old files, unknown
+  // future ids, hand-edited values) falls back to "" = custom colours.
+  const rawThemeId =
+    typeof source.themeId === "string" ? source.themeId.trim() : "";
+  const themeId = findThemePreset(rawThemeId) ? rawThemeId : "";
+
   return {
+    accentColor,
     backgroundColor,
     brandName,
     headerColor,
     logoDataUrl: logoMode === "custom" ? rawLogoDataUrl : "",
     logoMode,
     textColor,
+    themeId: themeId === "" ? matchThemePresetId({ accentColor, backgroundColor, textColor }) : themeId,
   };
 }
 
@@ -110,6 +179,7 @@ export function serializeStylingJson(styling) {
   const clean = normalizeStyling(styling);
   return JSON.stringify(
     {
+      accentColor: clean.accentColor,
       backgroundColor: clean.backgroundColor,
       brandName: clean.brandName,
       format: "pos-styling",
@@ -117,7 +187,8 @@ export function serializeStylingJson(styling) {
       logoDataUrl: clean.logoMode === "custom" ? clean.logoDataUrl : "",
       logoMode: clean.logoMode,
       textColor: clean.textColor,
-      version: 1,
+      themeId: clean.themeId,
+      version: 2,
     },
     null,
     2
@@ -152,6 +223,8 @@ export function parseStylingJson(rawText) {
   const hasRecognizedKey =
     "backgroundColor" in parsed ||
     "textColor" in parsed ||
+    "accentColor" in parsed ||
+    "themeId" in parsed ||
     "headerColor" in parsed ||
     "brandName" in parsed ||
     "logoMode" in parsed ||
@@ -160,7 +233,7 @@ export function parseStylingJson(rawText) {
   if (!hasRecognizedKey) {
     return {
       error:
-        "No recognized styling fields found (expected backgroundColor, textColor, headerColor, brandName, or logoMode).",
+        "No recognized styling fields found (expected backgroundColor, textColor, accentColor, headerColor, brandName, or logoMode).",
       ok: false,
     };
   }
@@ -171,7 +244,7 @@ export function parseStylingJson(rawText) {
     normalizeHexColor(parsed.backgroundColor) === ""
   ) {
     return {
-      error: `Invalid backgroundColor "${String(parsed.backgroundColor)}". Use a hex colour like #b3e5fc.`,
+      error: `Invalid backgroundColor "${String(parsed.backgroundColor)}". Use a hex colour like #ffffff.`,
       ok: false,
     };
   }
@@ -182,7 +255,18 @@ export function parseStylingJson(rawText) {
     normalizeHexColor(parsed.textColor) === ""
   ) {
     return {
-      error: `Invalid textColor "${String(parsed.textColor)}". Use a hex colour like #c2121f.`,
+      error: `Invalid textColor "${String(parsed.textColor)}". Use a hex colour like #1f2937.`,
+      ok: false,
+    };
+  }
+
+  if (
+    parsed.accentColor !== undefined &&
+    parsed.accentColor !== "" &&
+    normalizeHexColor(parsed.accentColor) === ""
+  ) {
+    return {
+      error: `Invalid accentColor "${String(parsed.accentColor)}". Use a hex colour like #f94144.`,
       ok: false,
     };
   }

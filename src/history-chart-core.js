@@ -45,9 +45,9 @@ export function serializeChartSettings(settings) {
 }
 
 export const CHART_SERIES_COLORS = [
-  "#c2121f",
-  "#0369a1",
-  "#15803d",
+  "#f94144",
+  "#277da1",
+  "#43aa8b",
   "#b45309",
   "#7e22ce",
   "#be185d",

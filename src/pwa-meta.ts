@@ -3,7 +3,7 @@ import type { StylingSettings } from "./pos-logic";
 
 const DEFAULT_NAME = "Simple POS";
 const DEFAULT_SHORT = "POS";
-const DEFAULT_COLOR = "#b3e5fc";
+const DEFAULT_COLOR = "#ffffff";
 const DEFAULT_ICON = "./icon.svg";
 
 let manifestUrl: string | null = null;

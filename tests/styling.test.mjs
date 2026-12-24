@@ -7,8 +7,11 @@ import {
 } from "../src/pos-core.js";
 import {
   DEFAULT_STYLING,
+  THEME_PRESETS,
   buildStylingExportFilename,
+  findThemePreset,
   getContrastTextColor,
+  matchThemePresetId,
   normalizeHexColor,
   normalizeStyling,
   parseStylingJson,
@@ -29,11 +32,45 @@ describe("POS styling customization and JSON import/export", () => {
     assert.equal(getContrastTextColor("#ffffff"), "#111827");
   });
 
+  it("defaults to the house palette: white canvas, neutral text, red accent", () => {
+    assert.equal(DEFAULT_STYLING.backgroundColor, "#ffffff");
+    assert.equal(DEFAULT_STYLING.textColor, "#1f2937");
+    assert.equal(DEFAULT_STYLING.accentColor, "#f94144");
+    assert.equal(DEFAULT_STYLING.themeId, "classic");
+    // Round-tripping the default keeps it intact (still the classic preset).
+    assert.deepEqual(normalizeStyling(DEFAULT_STYLING), DEFAULT_STYLING);
+    assert.equal(matchThemePresetId(DEFAULT_STYLING), "classic");
+  });
+
+  it("offers quick-theme presets that survive normalization", () => {
+    assert.ok(THEME_PRESETS.length >= 4);
+    for (const preset of THEME_PRESETS) {
+      const styled = normalizeStyling({ ...preset });
+      assert.equal(styled.themeId, preset.id);
+      assert.equal(styled.backgroundColor, preset.backgroundColor);
+      assert.equal(styled.textColor, preset.textColor);
+      assert.equal(styled.accentColor, preset.accentColor);
+    }
+    assert.equal(findThemePreset("classic").label, "Classic");
+    assert.equal(findThemePreset("nope"), null);
+  });
+
+  it("falls back to the text colour when no accent is given (legacy styling)", () => {
+    const legacy = normalizeStyling({
+      backgroundColor: "#b3e5fc",
+      textColor: "#c2121f",
+    });
+    assert.equal(legacy.accentColor, "#c2121f");
+    assert.equal(legacy.themeId, "");
+    // A hand-edited or unknown theme id degrades to custom, not an error.
+    assert.equal(normalizeStyling({ themeId: "bogus" }).themeId, "");
+  });
+
   it("round-trips full styling JSON including custom header and logo", () => {
     const sampleLogo = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAAB";
     const custom = {
       backgroundColor: "#fef3c7",
-      brandName: "Matcha Pop-Up",
+      brandName: "Corner Cafe",
       headerColor: "#fde68a",
       logoDataUrl: sampleLogo,
       logoMode: "custom",
@@ -48,7 +85,28 @@ describe("POS styling customization and JSON import/export", () => {
     const exported = serializeStylingJson(custom);
     const parsed = parseStylingJson(`\uFEFF${exported}`);
     assert.equal(parsed.ok, true);
-    assert.deepEqual(parsed.styling, custom);
+    // accentColor follows textColor and themeId resolves to "" for custom.
+    assert.deepEqual(parsed.styling, {
+      ...custom,
+      accentColor: "#78350f",
+      themeId: "",
+    });
+  });
+
+  it("round-trips an accent colour and theme id through styling JSON v2", () => {
+    const themed = serializeStylingJson({
+      ...DEFAULT_STYLING,
+      logoDataUrl: "",
+    });
+    const exported = JSON.parse(themed);
+    assert.equal(exported.version, 2);
+    assert.equal(exported.accentColor, "#f94144");
+    assert.equal(exported.themeId, "classic");
+
+    const parsed = parseStylingJson(themed);
+    assert.equal(parsed.ok, true);
+    assert.equal(parsed.styling.accentColor, "#f94144");
+    assert.equal(parsed.styling.themeId, "classic");
   });
 
   it("accepts partial styling JSON and rejects invalid payloads cleanly", () => {
@@ -65,12 +123,14 @@ describe("POS styling customization and JSON import/export", () => {
     assert.equal(partial.styling.textColor, "#0c4a6e");
     assert.equal(partial.styling.headerColor, "");
     assert.equal(partial.styling.logoMode, "none");
+    assert.equal(partial.styling.accentColor, "#0c4a6e");
 
     assert.equal(parseStylingJson("").ok, false);
     assert.equal(parseStylingJson("{not json").ok, false);
     assert.equal(parseStylingJson("[]").ok, false);
     assert.equal(parseStylingJson('{"foo":"bar"}').ok, false);
     assert.equal(parseStylingJson('{"backgroundColor":"red"}').ok, false);
+    assert.equal(parseStylingJson('{"accentColor":"red"}').ok, false);
     assert.equal(parseStylingJson('{"logoMode":"bogus"}').ok, false);
     assert.equal(
       parseStylingJson('{"logoDataUrl":"https://example.com/a.png"}').ok,

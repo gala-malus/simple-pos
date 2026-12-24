@@ -53,7 +53,10 @@ import {
   normalizeHexColor,
   parseStylingJson,
   serializeStylingJson,
+  THEME_PRESETS,
+  matchThemePresetId,
 } from "../styling-core.js";
+import type { ThemePreset } from "../styling-core.js";
 
 interface SettingsPanelProps {
   paymentSettings: PaymentSettings;
@@ -140,8 +143,11 @@ function StylingPreviewCard({
     DEFAULT_STYLING.backgroundColor;
   const fg =
     normalizeHexColor(styling.textColor) || DEFAULT_STYLING.textColor;
+  const accent =
+    normalizeHexColor(styling.accentColor) || fg;
   const headerBg = normalizeHexColor(styling.headerColor);
   const onFg = getContrastTextColor(fg);
+  const onAccent = getContrastTextColor(accent);
   const brandLabel =
     styling.brandName.trim() !== ""
       ? styling.brandName.trim()
@@ -214,7 +220,10 @@ function StylingPreviewCard({
           kind="badge"
           size="sm"
           className="h-auto px-3 py-1 font-semibold"
-          style={{ backgroundColor: fg, color: onFg }}
+          style={{
+            backgroundColor: `color-mix(in srgb, ${accent} 88%, #000000)`,
+            color: onAccent,
+          }}
         >
           Complete sale
         </Progress>
@@ -336,6 +345,9 @@ export function SettingsPanel({
   // Styling state
   const [bgDraft, setBgDraft] = useState(stylingSettings.backgroundColor);
   const [fgDraft, setFgDraft] = useState(stylingSettings.textColor);
+  const [accentDraft, setAccentDraft] = useState(
+    stylingSettings.accentColor || stylingSettings.textColor
+  );
   const [headerDraft, setHeaderDraft] = useState(stylingSettings.headerColor);
   const [brandDraft, setBrandDraft] = useState(stylingSettings.brandName);
   const [logoModeDraft, setLogoModeDraft] = useState<LogoMode>(
@@ -374,6 +386,7 @@ export function SettingsPanel({
   useEffect(() => {
     setBgDraft(stylingSettings.backgroundColor);
     setFgDraft(stylingSettings.textColor);
+    setAccentDraft(stylingSettings.accentColor || stylingSettings.textColor);
     setHeaderDraft(stylingSettings.headerColor);
     setBrandDraft(stylingSettings.brandName);
     setLogoModeDraft(stylingSettings.logoMode);
@@ -426,11 +439,17 @@ export function SettingsPanel({
 
   const normalizedBg = normalizeHexColor(bgDraft);
   const normalizedFg = normalizeHexColor(fgDraft);
+  const normalizedAccent = normalizeHexColor(accentDraft);
   const normalizedHeader =
     headerDraft.trim() === "" ? "" : normalizeHexColor(headerDraft);
 
-  const draftStyling: StylingSettings = {
+  const draftColors = {
     backgroundColor: normalizedBg || stylingSettings.backgroundColor,
+    textColor: normalizedFg || stylingSettings.textColor,
+    accentColor: normalizedAccent || normalizedFg || stylingSettings.textColor,
+  };
+  const draftStyling: StylingSettings = {
+    ...draftColors,
     brandName: brandDraft.trim() || DEFAULT_STYLING.brandName,
     headerColor: normalizedHeader,
     logoDataUrl: logoModeDraft === "custom" ? logoDataDraft : "",
@@ -438,12 +457,14 @@ export function SettingsPanel({
       logoModeDraft === "custom" && logoDataDraft === ""
         ? "default"
         : logoModeDraft,
-    textColor: normalizedFg || stylingSettings.textColor,
+    themeId: matchThemePresetId(draftColors as StylingSettings),
   };
 
   const isStylingDirty =
     bgDraft.trim().toLowerCase() !== stylingSettings.backgroundColor ||
     fgDraft.trim().toLowerCase() !== stylingSettings.textColor ||
+    accentDraft.trim().toLowerCase() !==
+      (stylingSettings.accentColor || stylingSettings.textColor) ||
     headerDraft.trim().toLowerCase() !== stylingSettings.headerColor ||
     brandDraft.trim() !== stylingSettings.brandName ||
     logoModeDraft !== stylingSettings.logoMode ||
@@ -452,6 +473,8 @@ export function SettingsPanel({
   const isDefaultStyling =
     stylingSettings.backgroundColor === DEFAULT_STYLING.backgroundColor &&
     stylingSettings.textColor === DEFAULT_STYLING.textColor &&
+    stylingSettings.accentColor === DEFAULT_STYLING.accentColor &&
+    stylingSettings.themeId === DEFAULT_STYLING.themeId &&
     stylingSettings.headerColor === DEFAULT_STYLING.headerColor &&
     stylingSettings.brandName === DEFAULT_STYLING.brandName &&
     stylingSettings.logoMode === DEFAULT_STYLING.logoMode &&
@@ -526,13 +549,19 @@ export function SettingsPanel({
 
     if (normalizedBg === "") {
       setStylingError(
-        "Enter a valid hex background colour (for example #b3e5fc)."
+        "Enter a valid hex background colour (for example #ffffff)."
       );
       return;
     }
     if (normalizedFg === "") {
       setStylingError(
-        "Enter a valid hex text & accent colour (for example #c2121f)."
+        "Enter a valid hex text colour (for example #1f2937)."
+      );
+      return;
+    }
+    if (normalizedAccent === "") {
+      setStylingError(
+        "Enter a valid hex accent colour (for example #f94144)."
       );
       return;
     }
@@ -553,12 +582,18 @@ export function SettingsPanel({
     setSavingStyling(true);
     try {
       await onSaveStylingSettings({
+        accentColor: normalizedAccent || normalizedFg,
         backgroundColor: normalizedBg,
         brandName: brandDraft.trim() || DEFAULT_STYLING.brandName,
         headerColor: normalizedHeader,
         logoDataUrl: logoModeDraft === "custom" ? logoDataDraft : "",
         logoMode: logoModeDraft,
         textColor: normalizedFg,
+        themeId: matchThemePresetId({
+          accentColor: normalizedAccent || normalizedFg,
+          backgroundColor: normalizedBg,
+          textColor: normalizedFg,
+        } as StylingSettings),
       });
       setStylingNotice({
         message: "Styling saved and applied across the POS.",
@@ -592,9 +627,19 @@ export function SettingsPanel({
     }
   }
 
+  function applyThemePreset(preset: ThemePreset) {
+    setBgDraft(preset.backgroundColor);
+    setFgDraft(preset.textColor);
+    setAccentDraft(preset.accentColor);
+    setHeaderDraft("");
+    setStylingError(null);
+    setStylingNotice(null);
+  }
+
   function handleResetDefaultDraft() {
     setBgDraft(DEFAULT_STYLING.backgroundColor);
     setFgDraft(DEFAULT_STYLING.textColor);
+    setAccentDraft(DEFAULT_STYLING.accentColor);
     setHeaderDraft(DEFAULT_STYLING.headerColor);
     setBrandDraft(DEFAULT_STYLING.brandName);
     setLogoModeDraft(DEFAULT_STYLING.logoMode);
@@ -813,6 +858,44 @@ export function SettingsPanel({
 
         <StylingPreviewCard styling={draftStyling} currency={currencyDraft} />
 
+        <Row gap={2} align="center" wrap>
+          {THEME_PRESETS.map((preset) => {
+            const active = draftStyling.themeId === preset.id;
+            return (
+              <Button
+                key={preset.id}
+                type="button"
+                variant={active ? "accent" : "outline"}
+                size="sm"
+                disabled={!canWrite || savingStyling}
+                onClick={() => applyThemePreset(preset)}
+                icon={
+                  <span
+                    aria-hidden="true"
+                    className="inline-flex size-4 shrink-0 items-center justify-center rounded-full border"
+                    style={{
+                      backgroundColor: preset.backgroundColor,
+                      borderColor: "color-mix(in srgb, #1f2937 25%, transparent)",
+                    }}
+                  >
+                    <span
+                      className="size-2 rounded-full"
+                      style={{
+                        backgroundColor: `color-mix(in srgb, ${preset.accentColor} 88%, #000000)`,
+                      }}
+                    />
+                  </span>
+                }
+              >
+                {preset.label}
+              </Button>
+            );
+          })}
+          <Text as="span" size="xs" tone="muted">
+            Quick themes — one tap, then Save styling.
+          </Text>
+        </Row>
+
         <Form
           layout="stack"
           onSubmit={() => {
@@ -820,7 +903,7 @@ export function SettingsPanel({
           }}
           fields={
             <Stack gap={4}>
-              <Grid cols={{ base: 1, sm: 3 }} gap={3}>
+              <Grid cols={{ base: 1, sm: 2 }} gap={3}>
                 <Field
                   label="Background colour"
                   control={(field) => (
@@ -840,7 +923,7 @@ export function SettingsPanel({
                       <Input
                         {...field}
                         kind="text"
-                        placeholder="#b3e5fc"
+                        placeholder="#ffffff"
                         value={bgDraft}
                         disabled={!canWrite || savingStyling}
                         onChange={(event) => {
@@ -854,12 +937,12 @@ export function SettingsPanel({
                 />
 
                 <Field
-                  label="Text & accent colour"
+                  label="Text colour"
                   control={(field) => (
                     <Row gap={2} align="center" wrap={false}>
                       <Input
                         type="color"
-                        aria-label="Pick text and accent colour"
+                        aria-label="Pick text colour"
                         value={normalizedFg || DEFAULT_STYLING.textColor}
                         disabled={!canWrite || savingStyling}
                         onChange={(event) => {
@@ -872,11 +955,48 @@ export function SettingsPanel({
                       <Input
                         {...field}
                         kind="text"
-                        placeholder="#c2121f"
+                        placeholder="#1f2937"
                         value={fgDraft}
                         disabled={!canWrite || savingStyling}
                         onChange={(event) => {
                           setFgDraft(event.target.value);
+                          setStylingError(null);
+                          setStylingNotice(null);
+                        }}
+                      />
+                    </Row>
+                  )}
+                />
+
+                <Field
+                  label="Accent colour"
+                  hint="Buttons, links, and the active tab. Keep it distinct from the text colour."
+                  control={(field) => (
+                    <Row gap={2} align="center" wrap={false}>
+                      <Input
+                        type="color"
+                        aria-label="Pick accent colour"
+                        value={
+                          normalizedAccent ||
+                          normalizedFg ||
+                          DEFAULT_STYLING.accentColor
+                        }
+                        disabled={!canWrite || savingStyling}
+                        onChange={(event) => {
+                          setAccentDraft(event.target.value);
+                          setStylingError(null);
+                          setStylingNotice(null);
+                        }}
+                        className="h-9 w-11 shrink-0 cursor-pointer p-1"
+                      />
+                      <Input
+                        {...field}
+                        kind="text"
+                        placeholder="#f94144"
+                        value={accentDraft}
+                        disabled={!canWrite || savingStyling}
+                        onChange={(event) => {
+                          setAccentDraft(event.target.value);
                           setStylingError(null);
                           setStylingNotice(null);
                         }}

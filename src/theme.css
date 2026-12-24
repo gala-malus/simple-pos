@@ -1,27 +1,45 @@
+/*
+ * Simple POS theme.
+ *
+ * Default canvas/accent follow the house palette: white canvas, neutral dark
+ * text, one accent. Colour→status mapping is fixed across products:
+ * red=error, amber=warning, moss=success, blue=info.
+ *
+ * Runtime variables (set from Settings → Styling):
+ *   --pos-bg      canvas colour
+ *   --pos-fg      text colour (neutral dark by default)
+ *   --pos-accent  accent colour for CTAs/focus; falls back to --pos-fg
+ *   --pos-header-bg, --pos-on-fg
+ *
+ * Surfaces are mixed from --pos-fg instead of lightened with white so the
+ * white-canvas default still gets visible cards, chips, and muted text.
+ */
 :root {
-  --pos-bg: #b3e5fc;
-  --pos-fg: #c2121f;
-  --pos-header-bg: color-mix(in srgb, var(--pos-bg) 52%, #ffffff);
+  --pos-bg: #ffffff;
+  --pos-fg: #1f2937;
+  --pos-accent: #f94144;
+  --pos-header-bg: color-mix(in srgb, var(--pos-bg) 92%, var(--pos-fg));
   --pos-on-fg: #ffffff;
   --radius: 1rem;
   --overlay: oklch(0 0 0 / 40%);
-  --ring-subtle: color-mix(in oklch, var(--pos-fg) 25%, transparent);
-  --destructive: oklch(58.6% 0.253 17.585);
-  --destructive-hover: oklch(51.4% 0.222 16.935);
-  --destructive-pressed: oklch(45.5% 0.188 13.697);
+  --ring-subtle: color-mix(in oklch, var(--pos-accent) 25%, transparent);
+  /* Status colours (house palette) with AA-safe text companions. */
+  --destructive: #d92d34;
+  --destructive-hover: #c62a30;
+  --destructive-pressed: #a82329;
   --destructive-foreground: #ffffff;
-  --danger-surface: oklch(94.1% 0.03 12.58);
-  --danger-foreground: oklch(51.4% 0.222 16.935);
-  --danger-subtle: oklch(96.9% 0.015 12.422);
-  --info: oklch(54.6% 0.245 262.881);
-  --info-surface: oklch(93.2% 0.032 255.585);
-  --info-foreground: oklch(48.8% 0.217 264.376);
-  --success: oklch(62.7% 0.194 149.214);
-  --success-surface: oklch(96.2% 0.044 156.743);
-  --success-foreground: oklch(52.7% 0.154 150.069);
-  --warning: oklch(66.6% 0.179 58.318);
-  --warning-surface: oklch(96.2% 0.059 95.617);
-  --warning-foreground: oklch(55.5% 0.163 48.998);
+  --danger-surface: #fdeaea;
+  --danger-foreground: #c62a30;
+  --danger-subtle: #fef4f4;
+  --info: #277da1;
+  --info-surface: #e7f1f6;
+  --info-foreground: #1d5f7d;
+  --success: #43aa8b;
+  --success-surface: #e8f5f0;
+  --success-foreground: #2e7a63;
+  --warning: #f8961e;
+  --warning-surface: #fdf3e3;
+  --warning-foreground: #8a5a10;
   --elevation-chip: 0 1px 2px rgb(24 24 24 / 0.12);
   --elevation-floating: 0 2px 8px rgb(24 24 24 / 0.1), 0 0 0 0.5px rgb(24 24 24 / 0.08);
   --elevation-popover: 0 4px 16px rgb(24 24 24 / 0.08), 0 1px 4px rgb(24 24 24 / 0.06);
@@ -37,23 +55,24 @@ body,
 [data-slot="app-frame"] {
   --background: var(--pos-bg);
   --foreground: var(--pos-fg);
-  --card: color-mix(in srgb, var(--pos-bg) 55%, #ffffff);
+  --card: color-mix(in srgb, var(--pos-fg) 5%, var(--pos-bg));
   --card-foreground: var(--pos-fg);
-  --popover: color-mix(in srgb, var(--pos-bg) 40%, #ffffff);
+  --popover: color-mix(in srgb, var(--pos-fg) 3%, var(--pos-bg));
   --popover-foreground: var(--pos-fg);
-  --raised: color-mix(in srgb, var(--pos-bg) 30%, #ffffff);
-  --sunken: color-mix(in srgb, var(--pos-bg) 90%, #000000);
-  --primary: var(--pos-fg);
-  --primary-hover: color-mix(in srgb, var(--pos-fg) 86%, #000000);
-  --primary-pressed: color-mix(in srgb, var(--pos-fg) 76%, #000000);
+  --raised: color-mix(in srgb, var(--pos-fg) 2%, var(--pos-bg));
+  --sunken: color-mix(in srgb, var(--pos-fg) 8%, var(--pos-bg));
+  /* Primary CTA fills use a darkened accent so white label text clears WCAG AA. */
+  --primary: color-mix(in srgb, var(--pos-accent) 88%, #000000);
+  --primary-hover: color-mix(in srgb, var(--pos-accent) 78%, #000000);
+  --primary-pressed: color-mix(in srgb, var(--pos-accent) 68%, #000000);
   --primary-foreground: var(--pos-on-fg);
-  --secondary: color-mix(in srgb, var(--pos-bg) 60%, #ffffff);
-  --secondary-hover: color-mix(in srgb, var(--pos-bg) 42%, #ffffff);
-  --secondary-pressed: color-mix(in srgb, var(--pos-bg) 30%, #ffffff);
+  --secondary: color-mix(in srgb, var(--pos-fg) 7%, var(--pos-bg));
+  --secondary-hover: color-mix(in srgb, var(--pos-fg) 11%, var(--pos-bg));
+  --secondary-pressed: color-mix(in srgb, var(--pos-fg) 15%, var(--pos-bg));
   --secondary-foreground: var(--pos-fg);
-  --muted: color-mix(in srgb, var(--pos-bg) 72%, #ffffff);
-  --muted-foreground: color-mix(in srgb, var(--pos-fg) 82%, var(--pos-bg));
-  --subtle-foreground: color-mix(in srgb, var(--pos-fg) 74%, var(--pos-bg));
+  --muted: color-mix(in srgb, var(--pos-fg) 5%, var(--pos-bg));
+  --muted-foreground: color-mix(in srgb, var(--pos-fg) 60%, var(--pos-bg));
+  --subtle-foreground: color-mix(in srgb, var(--pos-fg) 46%, var(--pos-bg));
   --accent: color-mix(in srgb, var(--pos-fg) 9%, transparent);
   --accent-hover: color-mix(in srgb, var(--pos-fg) 15%, transparent);
   --accent-pressed: color-mix(in srgb, var(--pos-fg) 20%, transparent);
@@ -61,15 +80,15 @@ body,
   --border: color-mix(in srgb, var(--pos-fg) 32%, transparent);
   --border-muted: color-mix(in srgb, var(--pos-fg) 20%, transparent);
   --input: color-mix(in srgb, var(--pos-fg) 38%, transparent);
-  --ring: var(--pos-fg);
-  --app-accent: var(--pos-fg);
-  --app-accent-hover: color-mix(in srgb, var(--pos-fg) 86%, #000000);
-  --app-accent-pressed: color-mix(in srgb, var(--pos-fg) 76%, #000000);
+  --ring: var(--pos-accent);
+  --app-accent: color-mix(in srgb, var(--pos-accent) 88%, #000000);
+  --app-accent-hover: color-mix(in srgb, var(--pos-accent) 78%, #000000);
+  --app-accent-pressed: color-mix(in srgb, var(--pos-accent) 68%, #000000);
   --app-accent-foreground: var(--pos-on-fg);
-  --app-accent-surface: color-mix(in srgb, var(--pos-fg) 12%, var(--pos-bg));
-  --app-accent-border: color-mix(in srgb, var(--pos-fg) 48%, transparent);
-  --app-accent-text: var(--pos-fg);
-  --disabled: color-mix(in srgb, var(--pos-bg) 78%, #ffffff);
+  --app-accent-surface: color-mix(in srgb, var(--pos-accent) 10%, var(--pos-bg));
+  --app-accent-border: color-mix(in srgb, var(--pos-accent) 48%, transparent);
+  --app-accent-text: color-mix(in srgb, var(--pos-accent) 80%, #000000);
+  --disabled: color-mix(in srgb, var(--pos-fg) 8%, var(--pos-bg));
   --disabled-foreground: color-mix(in srgb, var(--pos-fg) 48%, transparent);
 }
 
@@ -88,7 +107,7 @@ body,
 }
 
 [data-slot="app-frame-header"] [data-slot="tabs-list"] {
-  background-color: color-mix(in srgb, var(--pos-bg) 72%, #ffffff);
+  background-color: color-mix(in srgb, var(--pos-fg) 5%, var(--pos-bg));
   border: 1px solid color-mix(in srgb, var(--pos-fg) 22%, transparent);
   border-radius: 9999px;
   padding: 3px;
@@ -106,7 +125,8 @@ body,
 }
 
 [data-slot="app-frame-header"] [data-slot="tabs-trigger"][data-active] {
-  background-color: color-mix(in srgb, #ffffff 90%, var(--pos-bg));
-  border-color: color-mix(in srgb, var(--pos-fg) 26%, transparent);
+  background-color: var(--pos-bg);
+  border-color: color-mix(in srgb, var(--pos-accent) 55%, transparent);
   color: var(--pos-fg);
+  box-shadow: 0 1px 2px rgb(24 24 24 / 0.1);
 }

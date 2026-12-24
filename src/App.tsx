@@ -196,6 +196,10 @@ export default function App() {
     root.setProperty("--pos-bg", stylingSettings.backgroundColor);
     root.setProperty("--pos-fg", stylingSettings.textColor);
     root.setProperty(
+      "--pos-accent",
+      stylingSettings.accentColor || stylingSettings.textColor
+    );
+    root.setProperty(
       "--pos-on-fg",
       getContrastTextColor(stylingSettings.textColor)
     );
@@ -204,13 +208,14 @@ export default function App() {
     } else {
       root.setProperty(
         "--pos-header-bg",
-        `color-mix(in srgb, ${stylingSettings.backgroundColor} 52%, #ffffff)`
+        `color-mix(in srgb, ${stylingSettings.backgroundColor} 92%, ${stylingSettings.textColor})`
       );
     }
   }, [
     stylingSettings.backgroundColor,
     stylingSettings.headerColor,
     stylingSettings.textColor,
+    stylingSettings.accentColor,
   ]);
 
   useEffect(() => {
@@ -580,12 +585,14 @@ export default function App() {
 
   async function handleSaveStylingSettings(next: StylingSettings) {
     await stylingCollection.put(STYLING_RECORD_ID, {
+      accentColor: next.accentColor,
       backgroundColor: next.backgroundColor,
       brandName: next.brandName,
       headerColor: next.headerColor,
       logoDataUrl: next.logoMode === "custom" ? next.logoDataUrl : "",
       logoMode: next.logoMode,
       textColor: next.textColor,
+      themeId: next.themeId,
     });
   }
 
