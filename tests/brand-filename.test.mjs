@@ -28,7 +28,7 @@ function withBrand(brandName, fn) {
 
 test("slugifyBrandName produces filename-safe slugs", () => {
   assert.equal(slugifyBrandName("Kowloon Café"), "kowloon-cafe");
-  assert.equal(slugifyBrandName("  Matcha & Tea House! "), "matcha-tea-house");
+  assert.equal(slugifyBrandName("  Corner Cafe! "), "corner-cafe");
   assert.equal(slugifyBrandName(""), "");
   assert.equal(slugifyBrandName(null), "");
 });

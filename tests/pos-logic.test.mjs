@@ -203,7 +203,7 @@ describe("POS core logic", () => {
     const flexible = parseMenuCsv(
       [
         "Category,Item Name,Price ($)",
-        "Drinks,Iced Matcha,$5.50",
+        "Drinks,Iced Tea,$5.50",
         "Snacks,Cookie,bad",
         ",Water,1.5",
         ", ,2.00",
@@ -212,7 +212,7 @@ describe("POS core logic", () => {
     assert.deepEqual(flexible.items, [
       {
         category: "Drinks",
-        name: "Iced Matcha",
+        name: "Iced Tea",
         options: [],
         optionsEnabled: false,
         price: 5.5,

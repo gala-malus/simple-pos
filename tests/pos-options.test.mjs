@@ -63,10 +63,10 @@ describe("POS item single-selection options", () => {
   });
 
   it("tracks separate cart lines with option price add-ons and round-trips CSV", () => {
-    const matcha = {
+    const tea = {
       category: "Drinks",
       id: "p1",
-      name: "Sample Matcha Latte",
+      name: "Honey Tea Latte",
       options: [
         { color: "#4a7c59", description: "Oat milk", id: "oat", priceAdd: 1.5 },
         { color: "", description: "Whole milk", id: "whole", priceAdd: 0 },
@@ -75,12 +75,12 @@ describe("POS item single-selection options", () => {
       optionsEnabled: true,
       price: 6.5,
     };
-    assert.equal(hasActiveOptions(matcha), true);
-    assert.equal(hasActiveOptions({ ...matcha, optionsEnabled: false }), false);
+    assert.equal(hasActiveOptions(tea), true);
+    assert.equal(hasActiveOptions({ ...tea, optionsEnabled: false }), false);
 
     const oatKey = makeOrderLineKey("p1", "oat");
     const wholeKey = makeOrderLineKey("p1", "whole");
-    const lines = buildOrderLines([matcha], { [oatKey]: 1, [wholeKey]: 2 });
+    const lines = buildOrderLines([tea], { [oatKey]: 1, [wholeKey]: 2 });
     assert.equal(lines.length, 2);
     assert.equal(lines[0].price, 8);
     assert.equal(lines[1].price, 6.5);
@@ -88,7 +88,7 @@ describe("POS item single-selection options", () => {
     assert.equal(calculateOrderTotal(lines), 21);
     assert.equal(
       formatItemsSummary(lines),
-      "1x Sample Matcha Latte (Oat milk), 2x Sample Matcha Latte (Whole milk)"
+      "1x Honey Tea Latte (Oat milk), 2x Honey Tea Latte (Whole milk)"
     );
 
     const updated = updateOrderLinesQuantity(lines, oatKey, 3);
@@ -97,14 +97,14 @@ describe("POS item single-selection options", () => {
 
     const addedLarge = addProductToOrderLines(
       updated,
-      matcha,
-      matcha.options[2]
+      tea,
+      tea.options[2]
     );
     assert.equal(addedLarge.length, 3);
     assert.equal(addedLarge[2].price, 8.5);
     assert.equal(addedLarge[2].qty, 1);
 
-    const menuCsv = buildMenuCsv([matcha]);
+    const menuCsv = buildMenuCsv([tea]);
     const parsedMenu = parseMenuCsv(menuCsv);
     assert.equal(parsedMenu.errors.length, 0);
     assert.equal(parsedMenu.items[0].optionsEnabled, true);
@@ -127,12 +127,12 @@ describe("POS item single-selection options", () => {
         createdAt: "2026-12-19T09:00:00.000Z",
         itemCount: 3,
         itemsSummary:
-          "1x Sample Matcha Latte (Oat milk), 2x Sample Matcha Latte (Whole milk)",
+          "1x Honey Tea Latte (Oat milk), 2x Honey Tea Latte (Whole milk)",
         orderNumber: 1,
         total: 21,
       },
     ]);
-    const parsedSales = parseSalesCsv(salesCsv, [matcha], "James");
+    const parsedSales = parseSalesCsv(salesCsv, [tea], "James");
     assert.equal(parsedSales.errors.length, 0);
     assert.equal(parsedSales.sales[0].items.length, 2);
     assert.equal(parsedSales.sales[0].items[0].optionId, "oat");
@@ -169,7 +169,7 @@ describe("POS item single-selection options", () => {
     // Non-USD price cells and 4th column options even if header omits Options
     const csv = [
       "Name,Price,Category",
-      "Matcha Latte,HK$42.00,Drinks,\"Oat milk (+HK$6, #4a7c59) | Large +10\"",
+      "Tea Latte,HK$42.00,Drinks,\"Oat milk (+HK$6, #4a7c59) | Large +10\"",
     ].join("\n");
     const parsedCsv = parseMenuCsv(csv);
     assert.equal(parsedCsv.errors.length, 0);

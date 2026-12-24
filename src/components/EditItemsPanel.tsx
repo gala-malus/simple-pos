@@ -1128,14 +1128,14 @@ export function EditItemsPanel({
 
             <Field
               label="CSV content"
-              hint="Example: Matcha Latte,6.50,Drinks,Oat milk (+1.00) (#d97706) | Whole milk"
+              hint="Example: Tea Latte,6.50,Drinks,Oat milk (+1.00) (#d97706) | Whole milk"
               control={(field) => (
                 <Input
                   {...field}
                   kind="textarea"
                   rows={5}
                   placeholder={
-                    "Name,Price,Category,Options\nEspresso,3.50,Drinks,\nMatcha Latte,6.50,Drinks,Oat milk (+1.00) (#d97706) | Whole milk"
+                    "Name,Price,Category,Options\nEspresso,3.50,Drinks,\nTea Latte,6.50,Drinks,Oat milk (+1.00) (#d97706) | Whole milk"
                   }
                   value={importCsvText}
                   disabled={importing}

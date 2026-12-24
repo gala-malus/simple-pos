@@ -26,7 +26,7 @@ import {
 import type { ProductOption } from "../pos-logic";
 
 const OPTION_COLOR_PRESETS: ReadonlyArray<{ hex: string; label: string }> = [
-  { hex: "#4a7c59", label: "Matcha" },
+  { hex: "#4a7c59", label: "Forest" },
   { hex: "#c2121f", label: "Crimson" },
   { hex: "#0284c7", label: "Ocean" },
   { hex: "#d97706", label: "Amber" },

@@ -22,19 +22,19 @@ describe("History hourly item performance chart", () => {
       {
         createdAt: makeLocalIso(2026, 12, 20, 11, 15),
         items: [
-          { name: "Matcha Latte", qty: 2 },
+          { name: "Iced Tea", qty: 2 },
           { name: "Scone", qty: 1 },
         ],
       },
       {
         createdAt: makeLocalIso(2026, 12, 20, 11, 45),
-        items: [{ name: "Matcha Latte", qty: 1 }],
+        items: [{ name: "Iced Tea", qty: 1 }],
       },
       {
         createdAt: makeLocalIso(2026, 12, 20, 13, 10),
         items: [
           { name: "Hojicha", qty: 2 },
-          { name: "Matcha Latte", qty: 3 },
+          { name: "Iced Tea", qty: 3 },
         ],
       },
     ];
@@ -50,7 +50,7 @@ describe("History hourly item performance chart", () => {
         totalQty: s.totalQty,
       })),
       [
-        { counts: [3, 0, 3], name: "Matcha Latte", totalQty: 6 },
+        { counts: [3, 0, 3], name: "Iced Tea", totalQty: 6 },
         { counts: [0, 0, 2], name: "Hojicha", totalQty: 2 },
         { counts: [1, 0, 0], name: "Scone", totalQty: 1 },
       ]
@@ -61,7 +61,7 @@ describe("History hourly item performance chart", () => {
     const sales = [
       {
         createdAt: makeLocalIso(2026, 12, 20, 14, 5),
-        items: [{ name: "Matcha Latte", qty: 4 }],
+        items: [{ name: "Iced Tea", qty: 4 }],
       },
       {
         createdAt: makeLocalIso(2026, 12, 21, 16, 20),
@@ -98,18 +98,18 @@ describe("History hourly item performance chart", () => {
     const sales = [
       {
         createdAt: makeLocalIso(2026, 12, 20, 11, 15),
-        items: [{ name: "Matcha Latte", qty: 2 }],
+        items: [{ name: "Iced Tea", qty: 2 }],
       },
       {
         createdAt: makeLocalIso(2026, 12, 20, 12, 10),
         items: [
-          { name: "Matcha Latte", qty: 3 },
+          { name: "Iced Tea", qty: 3 },
           { name: "Scone", qty: 1 },
         ],
       },
       {
         createdAt: makeLocalIso(2026, 12, 20, 14, 5),
-        items: [{ name: "Matcha Latte", qty: 4 }],
+        items: [{ name: "Iced Tea", qty: 4 }],
       },
     ];
 
