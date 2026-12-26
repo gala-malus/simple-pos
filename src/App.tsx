@@ -368,6 +368,8 @@ export default function App() {
         },
         tone: "success",
       });
+      // Demo analytics hook (see public/analytics.js): anonymous count only.
+      document.dispatchEvent(new CustomEvent("pos:sale"));
 
 
     } catch (error) {

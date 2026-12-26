@@ -7,6 +7,29 @@ Built with React, TypeScript, Vite, and Tailwind CSS.
 
 All data stays in your browser (localStorage) — zero backend, zero accounts.
 
+## Analytics (hosted demo only)
+
+The hosted demo at https://pos.cideworks.com/ sends a small set of **anonymous**
+events to our PostHog (EU Cloud) so we can see whether the demo is used and how:
+
+- `$pageview` — page loads
+- `button_tap` — taps on buttons, labelled by the button's text or `aria-label`
+  (first 80 characters). No prices, item names, or any other data.
+- `sale_completed` — that a demo sale was recorded. No sale data attached.
+
+There is **no personal data**: no profiles are built, autocapture and session
+recording are off, and Do Not Track is respected. This only applies to the
+hosted demo deployment:
+
+- The analytics loader (`public/analytics.js`) ships with a build placeholder
+  (`__POSTHOG_TOKEN__`). Our deploy workflow replaces it from a GitHub secret.
+- Forks, local development, and your own deployments build with the placeholder
+  unfilled — the loader detects that and does nothing: no script, no network
+  calls, no tracking.
+- To add analytics to *your* deployment, replace the placeholder with your own
+  PostHog project token at build time (or edit the file) — it then reports to
+  your project, not ours.
+
 ## Development
 
 npm install

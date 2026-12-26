@@ -34,6 +34,16 @@ jobs:
         run: npm test
       - name: Build
         run: npm run build
+      - name: Inject demo analytics token (no-op when the secret is absent)
+        env:
+          POSTHOG_TOKEN: ${{ secrets.POSTHOG_TOKEN }}
+        run: |
+          if [ -n "$POSTHOG_TOKEN" ] && [ -f dist/analytics.js ]; then
+            sed -i "s/__POSTHOG_TOKEN__/$POSTHOG_TOKEN/" dist/analytics.js
+            echo "Demo analytics enabled for this deploy."
+          else
+            echo "No POSTHOG_TOKEN secret — analytics stays a no-op."
+          fi
       - name: Setup Pages
         uses: actions/configure-pages@v5
       - name: Upload artifact
