@@ -50,6 +50,7 @@ import {
   DEFAULT_STYLING,
   buildStylingExportFilename,
   getContrastTextColor,
+  isTintedCanvasColor,
   normalizeHexColor,
   parseStylingJson,
   serializeStylingJson,
@@ -146,7 +147,7 @@ function StylingPreviewCard({
   const accent =
     normalizeHexColor(styling.accentColor) || fg;
   const headerBg = normalizeHexColor(styling.headerColor);
-  const onFg = getContrastTextColor(fg);
+  const tinted = isTintedCanvasColor(bg);
   const onAccent = getContrastTextColor(accent);
   const brandLabel =
     styling.brandName.trim() !== ""
@@ -168,7 +169,9 @@ function StylingPreviewCard({
           backgroundColor:
             headerBg !== ""
               ? headerBg
-              : `color-mix(in srgb, ${bg} 52%, #ffffff)`,
+              : tinted
+                ? `color-mix(in srgb, ${bg} 52%, #ffffff)`
+                : `color-mix(in srgb, ${bg} 92%, ${fg})`,
           borderBottom: `1.5px solid color-mix(in srgb, ${fg} 28%, transparent)`,
         }}
       >
@@ -195,8 +198,10 @@ function StylingPreviewCard({
           kind="badge"
           size="sm"
           style={{
-            backgroundColor: `color-mix(in srgb, #ffffff 90%, ${bg})`,
-            border: `1px solid color-mix(in srgb, ${fg} 26%, transparent)`,
+            backgroundColor: tinted
+              ? `color-mix(in srgb, #ffffff 90%, ${bg})`
+              : bg,
+            border: `1px solid color-mix(in srgb, ${accent} ${tinted ? "26%" : "55%"}, transparent)`,
             color: fg,
           }}
         >
@@ -209,7 +214,9 @@ function StylingPreviewCard({
           size="sm"
           className="h-auto rounded-lg px-3 py-1.5"
           style={{
-            backgroundColor: `color-mix(in srgb, ${bg} 55%, #ffffff)`,
+            backgroundColor: tinted
+              ? `color-mix(in srgb, ${bg} 55%, #ffffff)`
+              : `color-mix(in srgb, ${fg} 5%, ${bg})`,
             border: `1px solid color-mix(in srgb, ${fg} 24%, transparent)`,
             color: fg,
           }}
@@ -221,7 +228,9 @@ function StylingPreviewCard({
           size="sm"
           className="h-auto px-3 py-1 font-semibold"
           style={{
-            backgroundColor: `color-mix(in srgb, ${accent} 88%, #000000)`,
+            backgroundColor: tinted
+              ? accent
+              : `color-mix(in srgb, ${accent} 88%, #000000)`,
             color: onAccent,
           }}
         >
@@ -1362,11 +1371,7 @@ export function SettingsPanel({
             </Row>
 
             {importBackup ? (
-              <Stack
-                gap={2}
-                pad={3}
-                className="border-border-muted bg-raised rounded-lg border"
-              >
+              <Stack gap={3}>
                 {(() => {
                   const s = settingsSummary(importBackup);
                   const rows: Array<[string, string]> = [];
@@ -1374,16 +1379,39 @@ export function SettingsPanel({
                   if (s.currency !== null) rows.push(["Currency", s.currency]);
                   if (s.fpsEnabled !== null)
                     rows.push(["FPS QR", s.fpsEnabled ? "On" : "Off"]);
-                  return rows.map(([label, value]) => (
-                    <Row key={label} justify="between" align="center" gap={3}>
-                      <Text size="xs" tone="muted">
-                        {label}
-                      </Text>
-                      <Text size="xs" weight="medium">
-                        {value}
-                      </Text>
-                    </Row>
-                  ));
+                  return (
+                    <>
+                      {rows.length > 0 ? (
+                        <Stack
+                          gap={2}
+                          pad={3}
+                          className="border-border-muted bg-raised rounded-lg border"
+                        >
+                          {rows.map(([label, value]) => (
+                            <Row
+                              key={label}
+                              justify="between"
+                              align="center"
+                              gap={3}
+                            >
+                              <Text size="xs" tone="muted">
+                                {label}
+                              </Text>
+                              <Text size="xs" weight="medium">
+                                {value}
+                              </Text>
+                            </Row>
+                          ))}
+                        </Stack>
+                      ) : null}
+                      {s.styling ? (
+                        <StylingPreviewCard
+                          styling={s.styling}
+                          currency={s.currency ?? currencyDraft}
+                        />
+                      ) : null}
+                    </>
+                  );
                 })()}
               </Stack>
             ) : null}
