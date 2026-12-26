@@ -29,6 +29,7 @@ export const THEME_PRESETS: ReadonlyArray<ThemePreset>;
 export function normalizeHexColor(raw: string): string;
 export function isValidLogoDataUrl(raw: unknown): boolean;
 export function getContrastTextColor(hex: string): "#ffffff" | "#111827";
+export function isTintedCanvasColor(hex: string): boolean;
 export function findThemePreset(themeId: string): ThemePreset | null;
 export function matchThemePresetId(styling: StylingSettings): string;
 export function normalizeStyling(input: unknown): StylingSettings;

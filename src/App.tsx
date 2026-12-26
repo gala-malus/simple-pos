@@ -58,7 +58,7 @@ import type {
   RegisterSettings,
   StylingSettings,
 } from "./pos-logic";
-import { getContrastTextColor } from "./styling-core.js";
+import { getContrastTextColor, isTintedCanvasColor } from "./styling-core.js";
 import { syncPwaIdentity } from "./pwa-meta";
 import { subscribeToasts } from "./toast";
 import { toast } from "./toast";
@@ -198,18 +198,21 @@ export default function App() {
 
   useEffect(() => {
     const root = document.documentElement.style;
+    const tinted = isTintedCanvasColor(stylingSettings.backgroundColor);
+    const effectiveAccent =
+      stylingSettings.accentColor || stylingSettings.textColor;
+    document.documentElement.dataset.surfaceMode = tinted ? "tinted" : "white";
     root.setProperty("--pos-bg", stylingSettings.backgroundColor);
     root.setProperty("--pos-fg", stylingSettings.textColor);
-    root.setProperty(
-      "--pos-accent",
-      stylingSettings.accentColor || stylingSettings.textColor
-    );
-    root.setProperty(
-      "--pos-on-fg",
-      getContrastTextColor(stylingSettings.textColor)
-    );
+    root.setProperty("--pos-accent", effectiveAccent);
+    root.setProperty("--pos-on-fg", getContrastTextColor(effectiveAccent));
     if (stylingSettings.headerColor !== "") {
       root.setProperty("--pos-header-bg", stylingSettings.headerColor);
+    } else if (tinted) {
+      root.setProperty(
+        "--pos-header-bg",
+        `color-mix(in srgb, ${stylingSettings.backgroundColor} 52%, #ffffff)`
+      );
     } else {
       root.setProperty(
         "--pos-header-bg",

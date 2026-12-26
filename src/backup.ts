@@ -3,6 +3,9 @@ import type { ImportResult } from "@goodwork/app-sdk";
 import { exportAllData, importAllData } from "@goodwork/app-sdk";
 import { getBrandSlug } from "./brand.js";
 import { saveTextFile } from "./file-save";
+import { BRAND_LOGO_SRC } from "./logo-data";
+import { isValidLogoDataUrl, normalizeStyling } from "./styling-core.js";
+import type { StylingSettings } from "./styling-core.js";
 
 export const LAST_BACKUP_KEY = "simple-pos-last-backup-at";
 export const BACKUP_STALE_DAYS = 7;
@@ -75,7 +78,43 @@ export async function exportSettingsFile(): Promise<{
   filename: string;
 }> {
   const all = await exportAllData(["settings", "styling"]);
-  const payload: BackupFile = { ...all, kind: "settings" };
+  const stylingRecords = Array.isArray(all.collections?.styling)
+    ? all.collections.styling
+    : [];
+  const brandEntry =
+    stylingRecords.find((record) => record?.id === "brand") ??
+    stylingRecords[0];
+  const normalized = normalizeStyling(brandEntry?.value);
+  const embeddedDefaultLogo =
+    normalized.logoMode === "default" && isValidLogoDataUrl(BRAND_LOGO_SRC)
+      ? BRAND_LOGO_SRC.trim()
+      : "";
+  const exportedStyling = {
+    ...normalized,
+    logoDataUrl:
+      embeddedDefaultLogo !== ""
+        ? embeddedDefaultLogo
+        : normalized.logoMode === "custom"
+          ? normalized.logoDataUrl
+          : "",
+    logoMode: embeddedDefaultLogo !== "" ? "custom" : normalized.logoMode,
+  };
+
+  const payload: BackupFile = {
+    ...all,
+    kind: "settings",
+    collections: {
+      settings: Array.isArray(all.collections?.settings)
+        ? all.collections.settings
+        : [],
+      styling: [
+        {
+          id: "brand",
+          value: exportedStyling,
+        },
+      ],
+    },
+  };
   const json = JSON.stringify(payload, null, 2);
   const filename = `${getBrandSlug()}-settings-${todayStamp()}.json`;
   const outcome = await saveTextFile(filename, json, "application/json");
@@ -84,19 +123,29 @@ export async function exportSettingsFile(): Promise<{
 
 export async function readSettingsFile(file: File): Promise<BackupFile> {
   const backup = await readBackupFile(file);
-  const names = Object.keys(backup.collections ?? {});
-  if (!names.some((name) => name === "settings" || name === "styling")) {
+  const collections: BackupFile["collections"] = {};
+  if (Array.isArray(backup.collections?.settings)) {
+    collections.settings = backup.collections.settings;
+  }
+  if (Array.isArray(backup.collections?.styling)) {
+    collections.styling = backup.collections.styling;
+  }
+  if (Object.keys(collections).length === 0) {
     throw new Error(
       "That file has no settings in it. Use a full backup file with Restore instead."
     );
   }
-  return backup;
+  return {
+    ...backup,
+    collections,
+  };
 }
 
 export function settingsSummary(backup: BackupFile): {
   currency: string | null;
   fpsEnabled: boolean | null;
   brandName: string | null;
+  styling: StylingSettings | null;
 } {
   const settingsRecords = backup.collections?.settings ?? [];
   const paymentEntry =
@@ -113,5 +162,7 @@ export function settingsSummary(backup: BackupFile): {
     currency: typeof value.currency === "string" ? value.currency : null,
     fpsEnabled: typeof value.fpsEnabled === "boolean" ? value.fpsEnabled : null,
     brandName: typeof brand.brandName === "string" ? brand.brandName : null,
+    styling:
+      stylingRecords.length > 0 ? normalizeStyling(brandEntry?.value) : null,
   };
 }

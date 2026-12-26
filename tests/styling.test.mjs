@@ -11,6 +11,7 @@ import {
   buildStylingExportFilename,
   findThemePreset,
   getContrastTextColor,
+  isTintedCanvasColor,
   matchThemePresetId,
   normalizeHexColor,
   normalizeStyling,
@@ -30,6 +31,13 @@ describe("POS styling customization and JSON import/export", () => {
     assert.equal(getContrastTextColor("#111827"), "#ffffff");
     assert.equal(getContrastTextColor("#fef08a"), "#111827");
     assert.equal(getContrastTextColor("#ffffff"), "#111827");
+
+    assert.equal(isTintedCanvasColor("#ffffff"), false);
+    assert.equal(isTintedCanvasColor("#fafafa"), false);
+    assert.equal(isTintedCanvasColor("#b3e5fc"), true);
+    assert.equal(isTintedCanvasColor("#fef3c7"), true);
+    assert.equal(isTintedCanvasColor("#111827"), true);
+    assert.equal(isTintedCanvasColor(""), false);
   });
 
   it("defaults to the house palette: white canvas, neutral text, red accent", () => {

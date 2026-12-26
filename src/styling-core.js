@@ -95,6 +95,22 @@ export function getContrastTextColor(hex) {
   return luminance > 0.42 ? "#111827" : "#ffffff";
 }
 
+/**
+ * Returns true when the canvas colour is visibly tinted or dark (as opposed to
+ * white / near-white), so elevated surfaces can lighten cleanly toward white
+ * instead of tinting with the text colour.
+ */
+export function isTintedCanvasColor(hex) {
+  const normalized = normalizeHexColor(hex);
+  if (normalized === "") {
+    return false;
+  }
+  const r = Number.parseInt(normalized.slice(1, 3), 16);
+  const g = Number.parseInt(normalized.slice(3, 5), 16);
+  const b = Number.parseInt(normalized.slice(5, 7), 16);
+  return r < 245 || g < 245 || b < 245;
+}
+
 export function findThemePreset(themeId) {
   return THEME_PRESETS.find((preset) => preset.id === themeId) ?? null;
 }

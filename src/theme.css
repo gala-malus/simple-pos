@@ -92,6 +92,38 @@ body,
   --disabled-foreground: color-mix(in srgb, var(--pos-fg) 48%, transparent);
 }
 
+/*
+ * Tinted / coloured canvases (such as imported custom brand themes): lighten
+ * elevated surfaces cleanly toward white instead of mixing with --pos-fg, and
+ * render the chosen accent colour directly without extra darkening.
+ */
+:root[data-surface-mode="tinted"],
+:root[data-surface-mode="tinted"] .light,
+:root[data-surface-mode="tinted"] .dark,
+:root[data-surface-mode="tinted"] body,
+:root[data-surface-mode="tinted"] #root,
+:root[data-surface-mode="tinted"] [data-slot="app-frame"] {
+  --card: color-mix(in srgb, var(--pos-bg) 55%, #ffffff);
+  --popover: color-mix(in srgb, var(--pos-bg) 40%, #ffffff);
+  --raised: color-mix(in srgb, var(--pos-bg) 30%, #ffffff);
+  --sunken: color-mix(in srgb, var(--pos-bg) 90%, #000000);
+  --primary: var(--pos-accent);
+  --primary-hover: color-mix(in srgb, var(--pos-accent) 86%, #000000);
+  --primary-pressed: color-mix(in srgb, var(--pos-accent) 76%, #000000);
+  --secondary: color-mix(in srgb, var(--pos-bg) 60%, #ffffff);
+  --secondary-hover: color-mix(in srgb, var(--pos-bg) 42%, #ffffff);
+  --secondary-pressed: color-mix(in srgb, var(--pos-bg) 30%, #ffffff);
+  --muted: color-mix(in srgb, var(--pos-bg) 72%, #ffffff);
+  --muted-foreground: color-mix(in srgb, var(--pos-fg) 82%, var(--pos-bg));
+  --subtle-foreground: color-mix(in srgb, var(--pos-fg) 74%, var(--pos-bg));
+  --app-accent: var(--pos-accent);
+  --app-accent-hover: color-mix(in srgb, var(--pos-accent) 86%, #000000);
+  --app-accent-pressed: color-mix(in srgb, var(--pos-accent) 76%, #000000);
+  --app-accent-surface: color-mix(in srgb, var(--pos-accent) 12%, var(--pos-bg));
+  --app-accent-text: var(--pos-accent);
+  --disabled: color-mix(in srgb, var(--pos-bg) 78%, #ffffff);
+}
+
 html,
 body,
 #root,
@@ -129,4 +161,13 @@ body,
   border-color: color-mix(in srgb, var(--pos-accent) 55%, transparent);
   color: var(--pos-fg);
   box-shadow: 0 1px 2px rgb(24 24 24 / 0.1);
+}
+
+:root[data-surface-mode="tinted"] [data-slot="app-frame-header"] [data-slot="tabs-list"] {
+  background-color: color-mix(in srgb, var(--pos-bg) 72%, #ffffff);
+}
+
+:root[data-surface-mode="tinted"] [data-slot="app-frame-header"] [data-slot="tabs-trigger"][data-active] {
+  background-color: color-mix(in srgb, #ffffff 90%, var(--pos-bg));
+  border-color: color-mix(in srgb, var(--pos-accent) 26%, transparent);
 }
