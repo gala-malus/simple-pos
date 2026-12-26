@@ -1,3 +1,6 @@
+import { Overlay } from "@goodwork/ui/components/overlay";
+import { Progress } from "@goodwork/ui/components/progress";
+import { FormActions } from "@goodwork/ui/components/form";
 import { useApp, useCollection, useSurfaceColor } from "@goodwork/app-sdk";
 import type { BackupFile } from "@goodwork/app-sdk";
 import "./theme.css";
@@ -25,6 +28,8 @@ import type { SalesImportMode } from "./components/HistoryPanel";
 import { OrderPanel } from "./components/OrderPanel";
 import { SettingsPanel } from "./components/SettingsPanel";
 import { BRAND_LOGO_SRC } from "./logo-data";
+import { DEMO_MENU_CSV, buildDemoSalesCsv } from "./demo-data";
+import { parseMenuCsv, parseSalesCsv } from "./pos-core.js";
 import {
   PAYMENT_SETTINGS_ID,
   STYLING_RECORD_ID,
@@ -253,6 +258,8 @@ export default function App() {
   });
   const [storagePercent, setStoragePercent] = useState<number | null>(null);
   const [detailSale, setDetailSale] = useState<Sale | null>(null);
+  const [demoConfirmOpen, setDemoConfirmOpen] = useState(false);
+  const [demoLoading, setDemoLoading] = useState(false);
   const [qrTargetSale, setQrTargetSale] = useState<Sale | null>(null);
 
   useEffect(() => {
@@ -565,6 +572,34 @@ export default function App() {
     return imported;
   }
 
+  async function handleLoadDemoData() {
+    if (demoLoading) return;
+    setDemoLoading(true);
+    try {
+      const menu = parseMenuCsv(DEMO_MENU_CSV);
+      await handleImportMenu(menu.items, "replace");
+      const demoProducts = menu.items.map((item, index) => ({
+        id: `demo-${String(index + 1)}`,
+        name: item.name,
+        category: item.category,
+        price: item.price,
+        options: item.options,
+        optionsEnabled: item.optionsEnabled,
+      }));
+      const parsed = parseSalesCsv(buildDemoSalesCsv(), demoProducts, "Cashier");
+      const imported = await handleImportSales(parsed.sales, "replace");
+      toast(
+        `Demo data loaded — ${String(menu.items.length)} items and ${String(imported)} sales.`,
+        "success"
+      );
+    } catch {
+      toast("Could not load demo data. Try again.", "error");
+    } finally {
+      setDemoLoading(false);
+      setDemoConfirmOpen(false);
+    }
+  }
+
   async function handleSavePaymentSettings(next: PaymentSettings) {
     await settingsCollection.put(PAYMENT_SETTINGS_ID, {
       currency: registerSettings.currency,
@@ -792,6 +827,7 @@ export default function App() {
               onOpenSale={(sale) => setDetailSale(sale)}
               onOpenEdit={() => setActivePanel("edit")}
               onOpenSettings={() => setActivePanel("settings")}
+              onLoadDemoData={() => setDemoConfirmOpen(true)}
             />
           ) : null}
 
@@ -855,6 +891,41 @@ export default function App() {
             />
           ) : null}
         </Stack>
+      }
+    />
+    <Overlay
+      open={demoConfirmOpen}
+      onOpenChange={(open) => {
+        if (!open && !demoLoading) {
+          setDemoConfirmOpen(false);
+        }
+      }}
+      title="Load demo data?"
+      description="This replaces your current items, categories, and sales history with a sample shop: 22 items across 5 categories and about 8 weeks of sales. Useful for trying the app out; use Clear all and a menu import later to start fresh."
+      actions={
+        <FormActions justify="end" gap={2}>
+          <Button
+            variant="ghost"
+            disabled={demoLoading}
+            onClick={() => setDemoConfirmOpen(false)}
+          >
+            Cancel
+          </Button>
+          <Button
+            variant="accent"
+            disabled={demoLoading}
+            onClick={() => {
+              void handleLoadDemoData();
+            }}
+            icon={
+              demoLoading ? (
+                <Progress kind="spinner" size="sm" label="Loading demo data" />
+              ) : undefined
+            }
+          >
+            {demoLoading ? "Loading…" : "Load demo data"}
+          </Button>
+        </FormActions>
       }
     />
     <SaleDetailDialog

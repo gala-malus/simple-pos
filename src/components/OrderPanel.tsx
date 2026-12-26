@@ -69,6 +69,7 @@ interface OrderPanelProps {
   onPrintReceipt: (sale: Sale) => void;
   onOpenSale: (sale: Sale) => void;
   onOpenEdit: () => void;
+  onLoadDemoData?: () => void;
   onOpenSettings: () => void;
 }
 
@@ -120,6 +121,7 @@ export function OrderPanel({
   onPrintReceipt,
   onOpenSale,
   onOpenEdit,
+  onLoadDemoData,
   onOpenSettings,
 }: OrderPanelProps) {
   const { currency, hideAllCategory } = registerSettings;
@@ -239,9 +241,16 @@ export function OrderPanel({
           title="No items to sell yet"
           body="Add items in the Edit panel before ringing up orders."
           actions={
-            <Button variant="accent" onClick={onOpenEdit}>
-              Open Edit items
-            </Button>
+            <Row gap={2}>
+              <Button variant="accent" onClick={onOpenEdit}>
+                Open Edit items
+              </Button>
+              {onLoadDemoData ? (
+                <Button variant="outline" onClick={onLoadDemoData}>
+                  Load demo data
+                </Button>
+              ) : null}
+            </Row>
           }
         />
       </Stack>
