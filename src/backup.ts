@@ -56,7 +56,7 @@ export async function readBackupFile(file: File): Promise<BackupFile> {
   return parsed;
 }
 
-export function restoreFromBackup(backup: BackupFile): ImportResult {
+export async function restoreFromBackup(backup: BackupFile): Promise<ImportResult> {
   return importAllData(backup);
 }
 

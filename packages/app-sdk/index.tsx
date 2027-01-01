@@ -1,8 +1,15 @@
 import { useEffect, useMemo, useSyncExternalStore } from "react";
+import Dexie, { liveQuery } from "dexie";
 
 /**
- * Minimal offline-first app SDK: localStorage-backed collections with the
+ * Offline-first app SDK: Dexie (IndexedDB) backed collections with the
  * same surface the app expects (items / put / remove / move).
+ *
+ * Storage layout: one `records` table, rows keyed by [name, id] with an
+ * integer `order` per collection (move() resequences it). Existing
+ * localStorage data under `pos-collection:*` migrates into IndexedDB
+ * automatically on first load; the old keys are left in place untouched.
+ * Backup files keep the exact same JSON shape as the localStorage era.
  */
 
 const STORAGE_PREFIX = "pos-collection:";
@@ -14,108 +21,225 @@ const KNOWN_COLLECTIONS = new Set<string>([
   "styling",
   "chartPrefs",
 ]);
-const listeners = new Map();
-const cache = new Map();
 
-function loadCollection(name) {
-  if (cache.has(name)) return cache.get(name);
-  let records = [];
-  try {
-    const raw = window.localStorage.getItem(STORAGE_PREFIX + name);
-    if (raw) records = JSON.parse(raw);
-    if (!Array.isArray(records)) records = [];
-  } catch {
-    records = [];
-  }
-  cache.set(name, records);
-  return records;
+interface RecordRow {
+  name: string;
+  id: string;
+  order: number;
+  value: unknown;
 }
 
-// Cached immutable snapshots — getSnapshot must return a stable value between
-// mutations or React's useSyncExternalStore loops forever.
-const snapshots = new Map();
+export interface CollectionRecord<T = any> {
+  id: string;
+  value: T;
+}
 
-function snapshotCollection(name) {
+class PosDB extends Dexie {
+  records!: Dexie.Table<RecordRow, [string, string]>;
+  constructor() {
+    super("simple-pos");
+    this.version(1).stores({
+      records: "&[name+id], name, order",
+    });
+  }
+}
+
+const db = new PosDB();
+const EMPTY: CollectionRecord[] = [];
+
+// ---- in-memory cache (source of truth for React snapshots) ----
+
+const hydrated = new Map<string, boolean>();
+const cache = new Map<string, CollectionRecord[]>();
+const snapshots = new Map<string, CollectionRecord[]>();
+const listeners = new Map<
+  string,
+  { fns: Set<() => void>; live?: { unsubscribe: () => void } }
+>();
+
+function snapshotOf(name: string): CollectionRecord[] {
   if (!snapshots.has(name)) {
-    snapshots.set(name, loadCollection(name).slice());
+    snapshots.set(name, (cache.get(name) ?? []).slice());
   }
-  return snapshots.get(name);
+  return snapshots.get(name)!;
 }
 
-function persistCollection(name) {
-  const records = loadCollection(name);
+function notify(name: string) {
+  snapshots.delete(name);
+  const entry = listeners.get(name);
+  if (entry) for (const fn of entry.fns) fn();
+}
+
+function setCache(name: string, records: CollectionRecord[]) {
+  cache.set(name, records);
+  notify(name);
+}
+
+// One-time migration: seed an empty Dexie collection from localStorage.
+async function migrateFromLocalStorage(name: string): Promise<void> {
+  let raw: string | null = null;
   try {
-    window.localStorage.setItem(STORAGE_PREFIX + name, JSON.stringify(records));
+    raw = window.localStorage.getItem(STORAGE_PREFIX + name);
   } catch {
-    /* storage full or unavailable — keep in-memory copy */
+    return;
   }
-  snapshots.delete(name); // invalidate so the next getSnapshot rebuilds once
+  if (!raw) return;
+  let records: CollectionRecord[] = [];
+  try {
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed)) records = parsed as CollectionRecord[];
+  } catch {
+    return;
+  }
+  const count = await db.records.where("name").equals(name).count();
+  if (count > 0) return;
+  const rows: RecordRow[] = records.map((record, index) => ({
+    name,
+    id: String(record?.id ?? ""),
+    order: index,
+    value: record?.value,
+  }));
+  if (rows.length > 0) await db.records.bulkAdd(rows);
 }
 
-function notify(name) {
-  const set = listeners.get(name);
-  if (set) for (const fn of set) fn();
-}
-
-function subscribe(name, fn) {
-  if (!listeners.has(name)) listeners.set(name, new Set());
-  listeners.get(name).add(fn);
-  const onStorage = (event) => {
-    if (event.key === STORAGE_PREFIX + name) {
-      cache.delete(name);
-      notify(name);
+// Load a collection from IndexedDB into the cache exactly once.
+async function hydrate(name: string): Promise<void> {
+  if (hydrated.get(name)) return;
+  hydrated.set(name, true); // set first so concurrent calls don't re-enter
+  try {
+    await migrateFromLocalStorage(name);
+  } catch {
+    /* migration is best-effort; the Dexie copy wins */
+  }
+  try {
+    const rows = await db.records
+      .where("name")
+      .equals(name)
+      .sortBy("order");
+    if (!cache.has(name)) {
+      cache.set(name, rows.map((row) => ({ id: row.id, value: row.value })));
     }
-  };
-  window.addEventListener("storage", onStorage);
+    notify(name);
+  } catch {
+    /* storage unavailable — keep whatever the cache holds */
+  }
+}
+
+function startLive(name: string) {
+  // liveQuery keeps this tab in sync with writes from other tabs.
+  return liveQuery(() => db.records.where("name").equals(name).toArray()).subscribe(
+    {
+      next: (rows) => {
+        if (!hydrated.get(name) || !cache.has(name)) return;
+        const sorted = (rows as RecordRow[])
+          .slice()
+          .sort((a, b) => a.order - b.order)
+          .map((row) => ({ id: row.id, value: row.value }));
+        cache.set(name, sorted);
+        notify(name);
+      },
+      error: () => {
+        /* keep the cached copy on observation errors */
+      },
+    }
+  );
+}
+
+function subscribe(name: string, fn: () => void): () => void {
+  let entry = listeners.get(name);
+  if (!entry) {
+    entry = { fns: new Set() };
+    listeners.set(name, entry);
+  }
+  entry.fns.add(fn);
+  if (!hydrated.get(name)) void hydrate(name);
+  if (!entry.live) entry.live = startLive(name);
   return () => {
-    listeners.get(name).delete(fn);
-    window.removeEventListener("storage", onStorage);
+    entry!.fns.delete(fn);
   };
 }
 
-export function useCollection(name) {
+async function nextOrder(name: string): Promise<number> {
+  const rows = await db.records.where("name").equals(name).toArray();
+  return rows.reduce((max, row) => Math.max(max, row.order + 1), 0);
+}
+
+function writeThrough(name: string, records: CollectionRecord[]) {
+  cache.set(name, records);
+  notify(name);
+}
+
+export function useCollection(name: string) {
   KNOWN_COLLECTIONS.add(name);
   const subscribeFn = useMemo(
-    () => (onChange) => subscribe(name, onChange),
+    () => (onChange: () => void) => subscribe(name, onChange),
     [name]
   );
   const items = useSyncExternalStore(
     subscribeFn,
-    () => snapshotCollection(name),
-    () => []
+    () => snapshotOf(name),
+    () => EMPTY
   );
   return useMemo(
     () => ({
       items,
-      async put(id, value) {
-        const records = loadCollection(name);
+      async put(id: string, value: unknown) {
+        await db.transaction("rw", db.records, async () => {
+          const existing = await db.records.get([name, id]);
+          if (existing) {
+            await db.records.put({ ...existing, value });
+          } else {
+            await db.records.add({
+              name,
+              id,
+              order: await nextOrder(name),
+              value,
+            });
+          }
+        });
+        const records = cache.get(name) ?? [];
         const index = records.findIndex((record) => record.id === id);
-        if (index >= 0) records[index] = { id, value };
-        else records.push({ id, value });
-        persistCollection(name);
-        notify(name);
+        const updated = records.slice();
+        if (index >= 0) updated[index] = { id, value };
+        else updated.push({ id, value });
+        writeThrough(name, updated);
       },
-      async remove(id) {
-        const records = loadCollection(name);
-        const index = records.findIndex((record) => record.id === id);
-        if (index >= 0) records.splice(index, 1);
-        persistCollection(name);
-        notify(name);
+      async remove(id: string) {
+        await db.records.delete([name, id]);
+        const records = cache.get(name) ?? [];
+        writeThrough(
+          name,
+          records.filter((record) => record.id !== id)
+        );
       },
-      async move(targetId, afterId) {
-        const records = loadCollection(name);
+      async move(targetId: string, afterId: string | null) {
+        const records = cache.get(name) ?? [];
         const from = records.findIndex((record) => record.id === targetId);
         if (from < 0) return;
-        const [moved] = records.splice(from, 1);
+        const reordered = records.slice();
+        const [moved] = reordered.splice(from, 1);
         if (afterId == null) {
-          records.unshift(moved);
+          reordered.unshift(moved);
         } else {
-          const anchor = records.findIndex((record) => record.id === afterId);
-          if (anchor < 0) records.push(moved);
-          else records.splice(anchor + 1, 0, moved);
+          const anchor = reordered.findIndex((record) => record.id === afterId);
+          if (anchor < 0) reordered.push(moved);
+          else reordered.splice(anchor + 1, 0, moved);
         }
-        persistCollection(name);
-        notify(name);
+        await db.transaction("rw", db.records, async () => {
+          await db.records
+            .where("name")
+            .equals(name)
+            .delete();
+          await db.records.bulkAdd(
+            reordered.map((record, index) => ({
+              name,
+              id: record.id,
+              order: index,
+              value: record.value,
+            }))
+          );
+        });
+        writeThrough(name, reordered);
       },
     }),
     [name, items]
@@ -133,7 +257,7 @@ export function useApp() {
   );
 }
 
-export function useSurfaceColor(color) {
+export function useSurfaceColor(color?: string) {
   useEffect(() => {
     if (typeof color === "string" && color.trim() !== "") {
       document.documentElement.style.setProperty("--pos-bg", color.trim());
@@ -143,7 +267,6 @@ export function useSurfaceColor(color) {
   }, [color]);
 }
 
-
 /* ================= Backup export / restore ================= */
 
 export interface BackupFile {
@@ -151,7 +274,7 @@ export interface BackupFile {
   version: 1;
   exportedAt: string;
   kind?: "backup" | "settings";
-  collections: Record<string, Array<{ id: string; value: unknown }>>;
+  collections: Record<string, CollectionRecord[]>;
 }
 
 export function registerCollection(name: string): void {
@@ -162,19 +285,18 @@ export async function exportAllData(
   only?: readonly string[]
 ): Promise<BackupFile> {
   const names = new Set<string>([...KNOWN_COLLECTIONS]);
-  for (let i = 0; i < window.localStorage.length; i += 1) {
-    const key = window.localStorage.key(i);
-    if (key && key.startsWith(STORAGE_PREFIX)) {
-      names.add(key.slice(STORAGE_PREFIX.length));
-    }
+  try {
+    const stored = await db.records.orderBy("name").keys();
+    for (const key of stored) names.add(String(Array.isArray(key) ? key[0] : key));
+  } catch {
+    /* fall back to known collections only */
   }
-  const collections: Record<string, Array<{ id: string; value: unknown }>> = {};
+  const collections: Record<string, CollectionRecord[]> = {};
   for (const name of names) {
     if (only && !only.includes(name)) continue;
     try {
-      const raw = window.localStorage.getItem(STORAGE_PREFIX + name);
-      const parsed = raw ? JSON.parse(raw) : [];
-      collections[name] = Array.isArray(parsed) ? parsed : [];
+      const rows = await db.records.where("name").equals(name).sortBy("order");
+      collections[name] = rows.map((row) => ({ id: row.id, value: row.value }));
     } catch {
       collections[name] = [];
     }
@@ -192,7 +314,7 @@ export interface ImportResult {
   skipped: string[];
 }
 
-export function importAllData(data: BackupFile): ImportResult {
+export async function importAllData(data: BackupFile): Promise<ImportResult> {
   if (data?.app !== "simple-pos" || typeof data.collections !== "object") {
     throw new Error("Not a Simple POS backup file");
   }
@@ -203,10 +325,18 @@ export function importAllData(data: BackupFile): ImportResult {
       skipped.push(name);
       continue;
     }
-    cache.set(name, JSON.parse(JSON.stringify(records)));
-    persistCollection(name);
-    snapshots.delete(name);
-    notify(name);
+    const rows: RecordRow[] = records.map((record, index) => ({
+      name,
+      id: String(record?.id ?? ""),
+      order: index,
+      value: record?.value,
+    }));
+    await db.transaction("rw", db.records, async () => {
+      await db.records.where("name").equals(name).delete();
+      if (rows.length > 0) await db.records.bulkAdd(rows);
+    });
+    hydrated.set(name, true);
+    writeThrough(name, records.map((record) => ({ id: record.id, value: record.value })));
     imported.push(name);
   }
   return { imported, skipped };

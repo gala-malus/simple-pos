@@ -702,7 +702,7 @@ export function SettingsPanel({
     setImportingSettings(true);
     setImportError(null);
     try {
-      const result = restoreFromBackup(importBackup);
+      const result = await restoreFromBackup(importBackup);
       const message = `Imported settings: ${result.imported.join(", ")}.`;
       toast(message, "success");
       setBackupNotice({ tone: "success", text: message });

@@ -298,7 +298,7 @@ export default function App() {
   }
 
   async function handleRestoreBackup(backup: BackupFile): Promise<void> {
-    restoreFromBackup(backup);
+    await restoreFromBackup(backup);
     const stamp = new Date().toISOString();
     try {
       window.localStorage.setItem("simple-pos-last-backup-at", stamp);
