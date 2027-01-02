@@ -1,8 +1,10 @@
-// Simple POS sync server — deploy configuration.
+// Simple POS sync server — base configuration.
 //
-// Kit deployment: the only line you normally edit is the custom domain
-// below (or leave it out entirely to use the free workers.dev URL
-// wrangler prints after the first deploy).
+// Store deployments don't edit this file: `./deploy.sh <store> [domain]`
+// renders a store-scoped config (worker name + optional custom domain)
+// and deploys it, so one checkout can deploy many independent stores.
+// This base config is for a quick `npx wrangler deploy` tryout on your
+// own account (workers.dev URL).
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "simple-pos-sync",
@@ -17,6 +19,5 @@
   "durable_objects": {
     "bindings": [{ "name": "JOURNAL", "class_name": "JournalDO" }]
   },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["JournalDO"] }],
-  "routes": [{ "pattern": "pos.mystore.com", "custom_domain": true }]
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["JournalDO"] }]
 }
