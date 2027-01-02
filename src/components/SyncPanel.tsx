@@ -1,4 +1,6 @@
 import { Button } from "@goodwork/ui/components/button";
+import { Overlay } from "@goodwork/ui/components/overlay";
+import { Form, FormActions } from "@goodwork/ui/components/form";
 import { Input } from "@goodwork/ui/components/input";
 import { Notice } from "@goodwork/ui/components/notice";
 import { Progress } from "@goodwork/ui/components/progress";
@@ -6,13 +8,16 @@ import { Row } from "@goodwork/ui/components/row";
 import { Stack } from "@goodwork/ui/components/stack";
 import { Text } from "@goodwork/ui/components/text";
 import { useEffect, useState } from "react";
-import { Cloud, CloudOff, RefreshCw } from "lucide-react";
+import { Cloud, CloudOff, Download, RefreshCw } from "lucide-react";
 
+import { exportBackupFile } from "../backup";
+import { SaveCancelledError } from "../file-save";
 import {
   defaultSyncUrl,
   getSyncStatus,
   kick,
   loadSyncConfig,
+  replaceLocalWithServer,
   saveSyncConfig,
   subscribeSyncStatus,
   type SyncConfig,
@@ -31,6 +36,10 @@ export function SyncPanel() {
   const [notice, setNotice] = useState<{ tone: "success" | "error"; message: string } | null>(null);
   const [syncing, setSyncing] = useState(false);
   const [status, setStatusState] = useState(getSyncStatus());
+  // Shown when the user turns sync on: back up first, then merge or
+  // replace. Config only saves once a choice is made.
+  const [enableDialogOpen, setEnableDialogOpen] = useState(false);
+  const [working, setWorking] = useState(false);
 
   useEffect(
     () =>
@@ -63,6 +72,63 @@ export function SyncPanel() {
       });
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function handleDownloadBackup(): Promise<void> {
+    try {
+      const { filename } = await exportBackupFile();
+      setNotice({ tone: "success", message: `Backup saved to ${filename}.` });
+    } catch (error) {
+      if (error instanceof SaveCancelledError) return;
+      setNotice({
+        tone: "error",
+        message: error instanceof Error ? error.message : "Backup failed.",
+      });
+    }
+  }
+
+  async function handleEnable(mode: "merge" | "replace"): Promise<void> {
+    setWorking(true);
+    setNotice(null);
+    try {
+      const next: SyncConfig = {
+        enabled: true,
+        url: urlDraft.trim().replace(/\/+$/, "") || defaultSyncUrl(),
+        token: tokenDraft.trim(),
+      };
+      if (next.token === "") {
+        setNotice({ tone: "error", message: "Enter the shop's sync token first." });
+        setEnableDialogOpen(false);
+        return;
+      }
+      saveSyncConfig(next);
+      setConfig(next);
+      if (mode === "replace") {
+        await replaceLocalWithServer();
+      } else {
+        await kick();
+      }
+      setEnableDialogOpen(false);
+      const current = getSyncStatus();
+      if (current.lastError !== null) {
+        setNotice({ tone: "error", message: current.lastError });
+      } else {
+        setNotice({
+          tone: "success",
+          message:
+            mode === "replace"
+              ? "Sync on — this device now matches the server's journal."
+              : "Sync on — journals merged with the server. Other devices follow automatically.",
+        });
+      }
+    } catch (error) {
+      setNotice({
+        tone: "error",
+        message: error instanceof Error ? error.message : "Could not enable sync.",
+      });
+    } finally {
+      setWorking(false);
     }
   }
 
@@ -129,9 +195,15 @@ export function SyncPanel() {
           <Input
             kind="toggle"
             checked={config.enabled}
-            disabled={saving}
+            disabled={saving || working}
             aria-label="Enable multi-device sync"
-            onCheckedChange={(checked) => handleSave(checked === true)}
+            onCheckedChange={(checked) => {
+              if (checked === true) {
+                setEnableDialogOpen(true);
+              } else {
+                handleSave(false);
+              }
+            }}
           />
         </Row>
 
@@ -201,6 +273,101 @@ export function SyncPanel() {
           {notice.message}
         </Notice>
       ) : null}
+
+      <Overlay
+        mode="dialog"
+        open={enableDialogOpen}
+        onOpenChange={(open) => {
+          if (!open && !working) setEnableDialogOpen(false);
+        }}
+        title="Turn on multi-device sync?"
+        description="Your data stays in this browser — the server only ever receives a copy of the journal so other devices can fold it. Choose how this device starts:"
+        body={
+          <Stack gap={3}>
+            <Row
+              gap={2}
+              align="start"
+              className="border-border-muted bg-raised rounded-lg border p-3"
+            >
+              <Stack gap={1} className="grow">
+                <Text as="span" size="sm" weight="medium">
+                  Merge (recommended)
+                </Text>
+                <Text as="span" size="xs" tone="muted">
+                  Keep this device's journal and merge it with the server's.
+                  Both sides end up with everything — this device's offline
+                  sales and the other devices' data.
+                </Text>
+              </Stack>
+            </Row>
+            <Row
+              gap={2}
+              align="start"
+              className="border-border-muted bg-raised rounded-lg border p-3"
+            >
+              <Stack gap={1} className="grow">
+                <Text as="span" size="sm" weight="medium">
+                  Replace this device with the server
+                </Text>
+                <Text as="span" size="xs" tone="muted">
+                  Discard this device's local journal and adopt the server's
+                  version. Local-only history is deleted from this device —
+                  download a backup first if you might want it back.
+                </Text>
+              </Stack>
+            </Row>
+          </Stack>
+        }
+        actions={
+          <FormActions justify="between" gap={2}>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              disabled={working}
+              icon={<Download className="size-4" />}
+              onClick={() => {
+                void handleDownloadBackup();
+              }}
+            >
+              Download backup
+            </Button>
+            <FormActions gap={2}>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                disabled={working}
+                onClick={() => setEnableDialogOpen(false)}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={working}
+                onClick={() => {
+                  void handleEnable("replace");
+                }}
+              >
+                {working ? "Working…" : "Replace from server"}
+              </Button>
+              <Button
+                type="button"
+                variant="accent"
+                size="sm"
+                disabled={working}
+                onClick={() => {
+                  void handleEnable("merge");
+                }}
+              >
+                {working ? "Working…" : "Merge with server"}
+              </Button>
+            </FormActions>
+          </FormActions>
+        }
+      />
     </Stack>
   );
 }

@@ -15,7 +15,7 @@
  *    re-pulled event overwrites itself and fold stays deterministic.
  */
 
-import { db, foldCollection, getDeviceId, type JournalEvent } from "@goodwork/app-sdk";
+import { db, foldCollection, getDeviceId, resetDeviceId, type JournalEvent } from "@goodwork/app-sdk";
 
 export interface SyncConfig {
   enabled: boolean;
@@ -214,6 +214,32 @@ function connectLive(config: SyncConfig): void {
     }, Math.min(socketBackoff, 30_000));
     socketBackoff *= 2;
   };
+}
+
+/**
+ * Replace this device's local data with the server's version: drop the
+ * local journal, adopt the server's journal, refold. Destructive to
+ * local-only history — the UI makes the user download a backup first.
+ */
+export async function replaceLocalWithServer(): Promise<void> {
+  const config = loadSyncConfig();
+  if (!config.enabled || config.token === "") {
+    throw new Error("Enable sync with a valid token first.");
+  }
+  await db.transaction("rw", db.events, db.records, async () => {
+    await db.events.clear();
+    await db.records.clear();
+  });
+  // Fresh identity: this device's old events still live on the server
+  // (and will be pulled back), so new local events must not reuse the
+  // old deviceId:seq key space.
+  resetDeviceId();
+  writeJson(ACKED_KEY, {});
+  writeJson(CURSOR_KEY, 0);
+  // Pull the server journal from the start; fold rebuilds every
+  // collection, including the live cache.
+  syncing = false;
+  await syncOnce();
 }
 
 /** Run one sync round now (Settings "Sync now" button). */

@@ -100,11 +100,26 @@ function readDeviceId(): string {
   }
 }
 
-const deviceId = readDeviceId();
+let currentDeviceId = readDeviceId();
 
 /** Device identifier for this browser profile (stable across reloads). */
 export function getDeviceId(): string {
-  return deviceId;
+  return currentDeviceId;
+}
+
+/**
+ * Mint a fresh device identity: a new device id and an empty seq
+ * counter. Used when the local journal is discarded (sync "replace"
+ * flow) so newly minted event keys can never collide with this device's
+ * old events that still live on the sync server.
+ */
+export function resetDeviceId(): void {
+  try {
+    window.localStorage.removeItem(DEVICE_ID_KEY);
+  } catch {
+    /* storage unavailable — the in-memory id still rotates */
+  }
+  currentDeviceId = readDeviceId();
 }
 
 // ---- in-memory cache (source of truth for React snapshots) ----
@@ -151,7 +166,7 @@ function compareEvents(a: JournalEvent, b: JournalEvent): number {
 async function nextSeqForDevice(): Promise<number> {
   const count = await db.events
     .where("deviceId")
-    .equals(deviceId)
+    .equals(currentDeviceId)
     .count();
   return count + 1;
 }
@@ -168,8 +183,8 @@ async function appendEventInTx(
 ): Promise<JournalEvent> {
   const seq = await nextSeqForDevice();
   const event: JournalEvent = {
-    key: `${deviceId}:${seq}`,
-    deviceId,
+    key: `${currentDeviceId}:${seq}`,
+    deviceId: currentDeviceId,
     seq,
     lamport: await nextLamport(),
     type,
