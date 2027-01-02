@@ -3,7 +3,7 @@
 #
 # Required repository secrets (Settings > Secrets and variables > Actions):
 #   CLOUDFLARE_API_TOKEN  — API token with:
-#       Account | Workers Scripts: Edit
+#       Account | Workers Scripts: Edit (covers Durable Objects)
 #       Zone  | DNS: Edit          (for the zone the custom domain lives in)
 #   CLOUDFLARE_ACCOUNT_ID — your Cloudflare account id
 #   SYNC_TOKEN            — the shop's sync access right (any long random
