@@ -32,6 +32,7 @@ export {
   normalizeCustomCurrency,
   registerCustomCurrency,
   addProductToOrderLines,
+  applyOrderAdjustments,
   buildExportFilename,
   buildMenuCsv,
   buildMenuExportFilename,
@@ -61,7 +62,9 @@ export {
   normalizeOptionColor,
   normalizeOptionPriceAdd,
   normalizeProductOptions,
+  parseCouponAmountInput,
   parseCsvRows,
+  parseDiscountPercentInput,
   parseItemsSummaryToLines,
   parseMenuCsv,
   parseOptionPriceAddInput,
@@ -157,6 +160,13 @@ export function formatMoney(
   customCurrency: CustomCurrency | null = null
 ): string {
   return formatCurrencyAmount(amount, currency, customCurrency);
+}
+
+// Checkout extras carried from the Order panel into the sale record.
+export interface OrderAdjustments {
+  notes?: string;
+  discountPercent?: number;
+  couponAmount?: number;
 }
 
 export function parseCategories(
@@ -296,6 +306,23 @@ export function parseSales(
         : "";
     const itemsJson =
       typeof record.value.itemsJson === "string" ? record.value.itemsJson : "[]";
+    const subtotal =
+      typeof record.value.subtotal === "number" &&
+      Number.isFinite(record.value.subtotal)
+        ? roundMoney(record.value.subtotal)
+        : undefined;
+    const discountPercent =
+      typeof record.value.discountPercent === "number" &&
+      Number.isFinite(record.value.discountPercent)
+        ? record.value.discountPercent
+        : undefined;
+    const couponAmount =
+      typeof record.value.couponAmount === "number" &&
+      Number.isFinite(record.value.couponAmount)
+        ? record.value.couponAmount
+        : undefined;
+    const notes =
+      typeof record.value.notes === "string" ? record.value.notes : undefined;
     result.push({
       cashier,
       createdAt,
@@ -304,6 +331,10 @@ export function parseSales(
       items: parseOrderLinesJson(itemsJson),
       itemsSummary,
       orderNumber,
+      subtotal,
+      discountPercent,
+      couponAmount,
+      notes,
       total,
     });
   }

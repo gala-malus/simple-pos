@@ -1,7 +1,9 @@
 import { Button } from "@goodwork/ui/components/button";
 import { Choice } from "@goodwork/ui/components/choice";
+import { Field } from "@goodwork/ui/components/field";
 import { FormActions } from "@goodwork/ui/components/form";
 import { Grid } from "@goodwork/ui/components/grid";
+import { Input } from "@goodwork/ui/components/input";
 import { Item } from "@goodwork/ui/components/item";
 import { Notice } from "@goodwork/ui/components/notice";
 import { Overlay } from "@goodwork/ui/components/overlay";
@@ -13,6 +15,7 @@ import {
   Check,
   ChevronDown,
   ChevronUp,
+  ListPlus,
   Minus,
   Plus,
   QrCode,
@@ -26,6 +29,7 @@ import { parseFpsIdentifier } from "../fps-qr.js";
 import {
   ALL_CATEGORIES,
   UNCATEGORIZED,
+  applyOrderAdjustments,
   buildOrderLines,
   calculateItemCount,
   calculateOrderTotal,
@@ -36,13 +40,17 @@ import {
   getEffectiveUnitPrice,
   getOrderLineKey,
   hasActiveOptions,
+  parseCouponAmountInput,
+  parseDiscountPercentInput,
 } from "../pos-logic";
 import type {
   Category,
+  OrderAdjustments,
   PaymentSettings,
   Product,
   RegisterSettings,
 } from "../pos-logic";
+import { roundMoney } from "../pos-core.js";
 import type { Sale } from "../pos-core.js";
 import { FpsQrDialog } from "./FpsQrDialog";
 import { OptionColorDot } from "./OptionListEditor";
@@ -65,7 +73,7 @@ interface OrderPanelProps {
   onAddUnit: (productId: string, optionId?: string) => void;
   onSetLineQuantity: (lineKey: string, nextQty: number) => void;
   onClearOrder: () => void;
-  onCompleteSale: () => void;
+  onCompleteSale: (adjustments?: OrderAdjustments) => void;
   onPrintReceipt: (sale: Sale) => void;
   onOpenSale: (sale: Sale) => void;
   onOpenEdit: () => void;
@@ -127,6 +135,10 @@ export function OrderPanel({
   const { currency, hideAllCategory } = registerSettings;
   const isCompact = useIsCompact();
   const [orderExpanded, setOrderExpanded] = useState(false);
+  const [optionsOpen, setOptionsOpen] = useState(false);
+  const [notesDraft, setNotesDraft] = useState("");
+  const [discountDraft, setDiscountDraft] = useState("");
+  const [couponDraft, setCouponDraft] = useState("");
   const [selectedCategory, setSelectedCategory] =
     useState<string>(ALL_CATEGORIES);
   const [pickerProductId, setPickerProductId] = useState<string | null>(null);
@@ -143,6 +155,16 @@ export function OrderPanel({
       setOrderExpanded(false);
     }
   }, [isCompact, feedback]);
+
+  // Reset checkout extras once a sale is recorded.
+  useEffect(() => {
+    if (feedback?.tone === "success") {
+      setNotesDraft("");
+      setDiscountDraft("");
+      setCouponDraft("");
+      setOptionsOpen(false);
+    }
+  }, [feedback]);
 
   useEffect(() => {
     if (!isCompact || !orderExpanded) {
@@ -187,6 +209,30 @@ export function OrderPanel({
   const lines = buildOrderLines(products, quantities);
   const total = calculateOrderTotal(lines);
   const itemCount = calculateItemCount(lines);
+
+  const discountPercent =
+    discountDraft.trim() === ""
+      ? 0
+      : (parseDiscountPercentInput(discountDraft) ?? 0);
+  const couponAmount =
+    couponDraft.trim() === ""
+      ? 0
+      : (parseCouponAmountInput(couponDraft) ?? 0);
+  const adjustedTotal = applyOrderAdjustments(
+    total,
+    discountPercent,
+    couponAmount
+  );
+  const discountAmount = roundMoney((total * discountPercent) / 100);
+  const couponLine = roundMoney(
+    Math.min(couponAmount, Math.max(0, total - discountAmount))
+  );
+  const completeSale = () =>
+    onCompleteSale({
+      notes: notesDraft.trim(),
+      discountPercent,
+      couponAmount,
+    });
 
   const parsedFps =
     paymentSettings.fpsEnabled && paymentSettings.fpsId.trim() !== ""
@@ -384,7 +430,13 @@ export function OrderPanel({
         variant="ghost"
         size={isCompact ? "sm" : "default"}
         disabled={lines.length === 0 || submitting}
-        onClick={onClearOrder}
+        onClick={() => {
+          setNotesDraft("");
+          setDiscountDraft("");
+          setCouponDraft("");
+          setOptionsOpen(false);
+          onClearOrder();
+        }}
       >
         Clear
       </Button>
@@ -392,10 +444,10 @@ export function OrderPanel({
         <Button
           variant="outline"
           size={isCompact ? "sm" : "default"}
-          disabled={lines.length === 0 || total <= 0 || submitting}
+          disabled={lines.length === 0 || adjustedTotal <= 0 || submitting}
           onClick={() =>
             setFpsQrTarget({
-              amount: total,
+              amount: adjustedTotal,
               isCurrentCart: true,
               itemCount,
             })
@@ -409,7 +461,7 @@ export function OrderPanel({
         variant="accent"
         size={isCompact ? "sm" : "default"}
         disabled={!canWrite || lines.length === 0 || submitting}
-        onClick={onCompleteSale}
+        onClick={completeSale}
         icon={
           submitting ? (
             <Progress kind="spinner" size="sm" label="Recording sale" />
@@ -421,14 +473,136 @@ export function OrderPanel({
     </FormActions>
   );
 
+  const orderOptionsSection = (
+    <Stack gap={2}>
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        className="justify-start"
+        aria-expanded={optionsOpen}
+        aria-controls="order-extra-options"
+        disabled={lines.length === 0 || submitting}
+        icon={
+          optionsOpen ? (
+            <ChevronUp className="size-4" />
+          ) : (
+            <ListPlus className="size-4" />
+          )
+        }
+        onClick={() => setOptionsOpen((open) => !open)}
+      >
+        {optionsOpen ? "Hide extra options" : "Notes & discounts"}
+        {(notesDraft.trim() !== "" ||
+          discountPercent > 0 ||
+          couponAmount > 0) &&
+        !optionsOpen ? (
+          <Progress kind="badge" variant="secondary" size="sm">
+            Active
+          </Progress>
+        ) : null}
+      </Button>
+
+      {optionsOpen ? (
+        <Stack
+          id="order-extra-options"
+          gap={3}
+          className="border-border-muted bg-card/60 rounded-lg border p-3"
+        >
+          <Field
+            label="Notes"
+            hint="Optional — printed on the receipt."
+            control={(field) => (
+              <Input
+                {...field}
+                kind="text"
+                placeholder="e.g. No sugar, deliver at 5pm"
+                value={notesDraft}
+                disabled={!canWrite || submitting}
+                onChange={(event) => setNotesDraft(event.target.value)}
+              />
+            )}
+          />
+          <Grid cols={{ base: 1, sm: 2 }} gap={3}>
+            <Field
+              label="Discount %"
+              hint="Percentage off the whole cart (0–100)."
+              control={(field) => (
+                <Input
+                  {...field}
+                  kind="text"
+                  inputMode="decimal"
+                  placeholder="e.g. 10"
+                  value={discountDraft}
+                  disabled={!canWrite || submitting}
+                  onChange={(event) => setDiscountDraft(event.target.value)}
+                />
+              )}
+            />
+            <Field
+              label="Coupon amount"
+              hint="Fixed amount off the whole cart."
+              control={(field) => (
+                <Input
+                  {...field}
+                  kind="text"
+                  inputMode="decimal"
+                  placeholder="e.g. 5.00"
+                  value={couponDraft}
+                  disabled={!canWrite || submitting}
+                  onChange={(event) => setCouponDraft(event.target.value)}
+                />
+              )}
+            />
+          </Grid>
+        </Stack>
+      ) : null}
+    </Stack>
+  );
+
   const orderSummaryFooter = (
     <Stack gap={3} className="border-border-muted border-t pt-3">
+      {orderOptionsSection}
+
+      {discountPercent > 0 || couponAmount > 0 ? (
+        <>
+          <Row justify="between" align="baseline">
+            <Text size="sm" tone="muted" weight="medium">
+              Subtotal
+            </Text>
+            <Text size="sm" font="mono" tone="muted" live>
+              {formatMoney(total, currency)}
+            </Text>
+          </Row>
+          {discountPercent > 0 ? (
+            <Row justify="between" align="baseline">
+              <Text size="sm" tone="muted" weight="medium">
+                Discount ({String(discountPercent)}%)
+              </Text>
+              <Text size="sm" font="mono" tone="muted" live>
+                −{formatMoney(discountAmount, currency)}
+              </Text>
+            </Row>
+          ) : null}
+          {couponAmount > 0 ? (
+            <Row justify="between" align="baseline">
+              <Text size="sm" tone="muted" weight="medium">
+                Coupon
+              </Text>
+              <Text size="sm" font="mono" tone="muted" live>
+                −{formatMoney(couponLine, currency)}
+              </Text>
+            </Row>
+          ) : null}
+        </>
+      ) : null}
+
       <Row justify="between" align="baseline">
         <Text size="sm" tone="muted" weight="medium">
           Total
         </Text>
         <Text size="display" font="mono" weight="semibold" live>
-          {formatMoney(total, currency)}
+          {formatMoney(adjustedTotal, currency)}
         </Text>
       </Row>
 
@@ -854,7 +1028,7 @@ export function OrderPanel({
 
                 <Row gap={2} align="center" wrap={false}>
                   <Text as="span" size="base" font="mono" weight="semibold" live>
-                    {formatMoney(total, currency)}
+                    {formatMoney(adjustedTotal, currency)}
                   </Text>
                   {orderExpanded ? (
                     <ChevronDown
@@ -886,6 +1060,15 @@ export function OrderPanel({
                     gap={2}
                     className="border-border-muted border-t px-3 py-2.5"
                   >
+                    {orderOptionsSection}
+                    <Row justify="between" align="baseline">
+                      <Text size="sm" tone="muted" weight="medium">
+                        Total
+                      </Text>
+                      <Text size="base" font="mono" weight="semibold" live>
+                        {formatMoney(adjustedTotal, currency)}
+                      </Text>
+                    </Row>
                     {orderActionButtons}
                     {feedback ? (
                       <Notice tone={feedback.tone} layout="inline">
@@ -1019,7 +1202,7 @@ export function OrderPanel({
         }
         submitting={submitting}
         onCompleteSale={
-          fpsQrTarget?.isCurrentCart ? onCompleteSale : undefined
+          fpsQrTarget?.isCurrentCart ? completeSale : undefined
         }
         onOpenSettings={onOpenSettings}
       />

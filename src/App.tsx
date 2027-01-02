@@ -36,6 +36,7 @@ import {
   buildOrderLines,
   buildSaleLineFields,
   CUSTOM_CURRENCY_CODE,
+  applyOrderAdjustments,
   calculateItemCount,
   formatMoney,
   getMoveAnchor,
@@ -54,6 +55,7 @@ import type {
   Category,
   ImportedMenuItem,
   ImportedSale,
+  OrderAdjustments,
   OrderLine,
   PaymentSettings,
   ProductOption,
@@ -338,7 +340,7 @@ export default function App() {
     setOrderFeedback(null);
   }
 
-  async function handleCompleteSale() {
+  async function handleCompleteSale(adjustments: OrderAdjustments = {}) {
     if (!canWrite || submittingSale) {
       return;
     }
@@ -348,6 +350,18 @@ export default function App() {
     }
     const orderNumber = getNextOrderNumber(sales);
     const lineFields = buildSaleLineFields(lines);
+    const subtotal = lineFields.total;
+    const discountPercent = Math.min(
+      100,
+      Math.max(0, adjustments.discountPercent ?? 0)
+    );
+    const couponAmount = Math.max(0, adjustments.couponAmount ?? 0);
+    const notes = (adjustments.notes ?? "").trim();
+    const saleTotal = applyOrderAdjustments(
+      subtotal,
+      discountPercent,
+      couponAmount
+    );
     const saleId = crypto.randomUUID();
 
     setSubmittingSale(true);
@@ -357,18 +371,25 @@ export default function App() {
         cashier: app.user.name || "Cashier",
         createdAt: new Date().toISOString(),
         orderNumber,
-        ...lineFields,
+        subtotal,
+        discountPercent,
+        couponAmount,
+        notes,
+        itemCount: lineFields.itemCount,
+        itemsJson: lineFields.itemsJson,
+        itemsSummary: lineFields.itemsSummary,
+        total: saleTotal,
       });
       setQuantities({});
       setOrderFeedback({
-        message: `Sale #${String(orderNumber)} recorded — ${formatMoney(lineFields.total, registerSettings.currency)}.`,
+        message: `Sale #${String(orderNumber)} recorded — ${formatMoney(saleTotal, registerSettings.currency)}.`,
         sale: {
           id: saleId,
           orderNumber,
           createdAt: new Date().toISOString(),
           cashier: app.user.name || "Cashier",
           itemCount: lineFields.itemCount,
-          total: lineFields.total,
+          total: saleTotal,
           itemsSummary: lineFields.itemsSummary,
           items: lines,
         },
@@ -824,8 +845,8 @@ export default function App() {
               onAddUnit={handleAddUnit}
               onSetLineQuantity={handleSetLineQuantity}
               onClearOrder={handleClearOrder}
-              onCompleteSale={() => {
-                void handleCompleteSale();
+              onCompleteSale={(adjustments) => {
+                void handleCompleteSale(adjustments);
               }}
               onPrintReceipt={(sale) =>
                 printSaleReceipt(

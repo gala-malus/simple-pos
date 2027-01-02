@@ -42,6 +42,10 @@ export interface Sale {
   total: number;
   itemsSummary: string;
   items: OrderLine[];
+  subtotal?: number;
+  discountPercent?: number;
+  couponAmount?: number;
+  notes?: string;
 }
 
 export interface CurrencyInfo {
@@ -77,6 +81,13 @@ export function formatCurrencyAmount(
   customCurrency?: unknown
 ): string;
 export function roundMoney(amount: number): number;
+export function parseDiscountPercentInput(raw: string): number | null;
+export function parseCouponAmountInput(raw: string): number | null;
+export function applyOrderAdjustments(
+  total: number,
+  discountPercent?: number,
+  couponAmount?: number
+): number;
 export function parsePriceInput(raw: string): number | null;
 export function normalizeOptionColor(raw: string): string;
 export function normalizeOptionPriceAdd(raw: unknown): number;

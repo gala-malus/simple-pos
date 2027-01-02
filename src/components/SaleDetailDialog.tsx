@@ -97,6 +97,32 @@ export function SaleDetailDialog({
                 </Text>
               )}
             </Stack>
+            {sale.subtotal != null &&
+            (sale.discountPercent ?? 0) > 0 ? (
+              <Row justify="between" align="center" gap={3}>
+                <Text size="sm" tone="muted">
+                  Discount ({String(sale.discountPercent)}%)
+                </Text>
+                <Text size="sm" font="mono" tone="muted">
+                  −{formatMoney((sale.subtotal * (sale.discountPercent ?? 0)) / 100, currency)}
+                </Text>
+              </Row>
+            ) : null}
+            {(sale.couponAmount ?? 0) > 0 ? (
+              <Row justify="between" align="center" gap={3}>
+                <Text size="sm" tone="muted">
+                  Coupon
+                </Text>
+                <Text size="sm" font="mono" tone="muted">
+                  −{formatMoney(sale.couponAmount ?? 0, currency)}
+                </Text>
+              </Row>
+            ) : null}
+            {sale.notes ? (
+              <Text size="xs" tone="muted">
+                Notes: {sale.notes}
+              </Text>
+            ) : null}
             <Row justify="between" align="center" gap={3}>
               <Text size="sm" weight="semibold">
                 Total ({sale.itemCount}{" "}

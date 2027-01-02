@@ -43,6 +43,23 @@ export function buildReceiptHtml(sale, options) {
     .join("");
 
   const total = (sale.total || 0).toFixed(2);
+  // Discount/coupon adjustment row: shown whenever a stored subtotal differs
+  // from the charged total (percentage discount, coupon, or both).
+  const adjustment =
+    typeof sale.subtotal === "number"
+      ? Math.round(((sale.subtotal - (sale.total || 0)) + Number.EPSILON) * 100) / 100
+      : 0;
+  const adjustmentRow =
+    sale.subtotal != null && adjustment > 0
+      ? '<tr class="adj"><td>Discount/coupon</td><td class="amt">-' +
+        adjustment.toFixed(2) +
+        "</td></tr>"
+      : "";
+  const notesText = (sale.notes || "").trim();
+  const notesHtml =
+    notesText !== ""
+      ? '<div class="notes">Notes: ' + esc(notesText) + "</div>"
+      : "";
   const logoTag = logo
     ? '<img class="logo" src="' + esc(logo) + '" alt="" onerror="this.remove()">'
     : "";
@@ -75,6 +92,8 @@ export function buildReceiptHtml(sale, options) {
   .amt { text-align: right; white-space: nowrap; }
   .opt { font-size: 11px; color: var(--muted); padding-left: 34px; }
   .total-row td { font-size: 15px; font-weight: bold; padding-top: 5px; }
+  .adj td { color: var(--muted); }
+  .notes { font-size: 11px; color: var(--muted); margin-bottom: 4px; white-space: pre-wrap; }
   .footer { margin-top: 8px; font-size: 11px; color: var(--muted); }
   @media print { body { width: 100%; } @page { margin: 0; } }
 </style>
@@ -88,7 +107,8 @@ export function buildReceiptHtml(sale, options) {
   <div class="rule"></div>
   <table>${rows}</table>
   <div class="rule"></div>
-  <table><tr class="total-row"><td>${totalLabel}</td><td class="amt">${total}</td></tr></table>
+  ${notesHtml}
+  <table>${adjustmentRow}<tr class="total-row"><td>${totalLabel}</td><td class="amt">${total}</td></tr></table>
   <div class="rule"></div>
   <div class="center footer">${esc(footer)}${footer ? "<br>" : ""}Thank you — see you again!</div>
 </body>

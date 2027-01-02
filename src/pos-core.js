@@ -114,6 +114,44 @@ export function roundMoney(amount) {
   return Math.round((amount + Number.EPSILON) * 100) / 100;
 }
 
+export function parseDiscountPercentInput(raw) {
+  const trimmed = String(raw ?? "").trim();
+  if (trimmed === "") {
+    return null;
+  }
+  const value = Number(trimmed);
+  if (!Number.isFinite(value) || value < 0 || value > 100) {
+    return null;
+  }
+  return roundMoney(value);
+}
+
+export function parseCouponAmountInput(raw) {
+  const trimmed = String(raw ?? "").trim();
+  if (trimmed === "") {
+    return null;
+  }
+  const value = Number(trimmed);
+  if (!Number.isFinite(value) || value < 0 || value > 999_999.99) {
+    return null;
+  }
+  return roundMoney(value);
+}
+
+// Global cart adjustments: percentage discount applied to the subtotal first,
+// then a static coupon amount deducted from the remainder. Never below zero.
+export function applyOrderAdjustments(
+  total,
+  discountPercent = 0,
+  couponAmount = 0
+) {
+  const base = roundMoney(total);
+  const pct = Math.min(100, Math.max(0, Number(discountPercent) || 0));
+  const coupon = Math.max(0, Number(couponAmount) || 0);
+  const afterDiscount = roundMoney((base * (100 - pct)) / 100);
+  return Math.max(0, roundMoney(afterDiscount - coupon));
+}
+
 export function parsePriceInput(raw) {
   const trimmed = String(raw ?? "").trim();
   if (trimmed === "") {
