@@ -33,6 +33,7 @@ import {
   restoreFromBackup,
 } from "../backup";
 import { saveTextFile, SaveCancelledError } from "../file-save";
+import { SyncPanel } from "./SyncPanel";
 import { toast } from "../toast";
 import { parseFpsIdentifier } from "../fps-qr.js";
 import { BRAND_LOGO_SRC } from "../logo-data";
@@ -1575,6 +1576,8 @@ export function SettingsPanel({
           </FormActions>
         }
       />
+
+      <SyncPanel />
 
       <Stack
         as="section"

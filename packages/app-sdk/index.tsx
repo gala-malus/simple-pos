@@ -76,11 +76,9 @@ class PosDB extends Dexie {
   }
 }
 
-const db = new PosDB();
+/** Direct database handle — used by the sync engine and tests. */
+export const db = new PosDB();
 const EMPTY: CollectionRecord[] = [];
-
-/** Test hook: direct database handle (not part of the public surface). */
-export const __dbForTests = db;
 
 // ---- device identity + clocks ----
 

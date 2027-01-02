@@ -1,0 +1,22 @@
+// Simple POS sync server — deploy configuration.
+//
+// Kit deployment: the only line you normally edit is the custom domain
+// below (or leave it out entirely to use the free workers.dev URL
+// wrangler prints after the first deploy).
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "simple-pos-sync",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-06-01",
+  // The built POS app — same origin as the sync API.
+  "assets": {
+    "binding": "ASSETS",
+    "directory": "../dist",
+    "not_found_handling": "single-page-application"
+  },
+  "durable_objects": {
+    "bindings": [{ "name": "JOURNAL", "class_name": "JournalDO" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["JournalDO"] }],
+  "routes": [{ "pattern": "pos.mystore.com", "custom_domain": true }]
+}

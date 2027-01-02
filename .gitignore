@@ -1,2 +1,6 @@
 node_modules/
 dist/
+
+# Cloudflare local dev secrets
+sync-worker/.dev.vars
+sync-worker/.wrangler

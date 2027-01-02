@@ -103,7 +103,7 @@ test("two devices' journals merge by concatenation with a deterministic winner",
   // Simulate device B's journal by hand-writing events with its own
   // identity — exactly what a future sync merge would import.
   const B = { deviceId: "device-b", seq: 1, key: "device-b:1", at: new Date().toISOString() };
-  const { db } = await jiti.import("../packages/app-sdk/index.tsx").then((m) => ({ db: m.__dbForTests }));
+  const { db } = await jiti.import("../packages/app-sdk/index.tsx");
   assert.ok(db, "test hook exposed");
   await db.events.put({
     ...B,
