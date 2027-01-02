@@ -14,7 +14,31 @@ npx wrangler secret put SYNC_TOKEN   # the shop's access right
 ```
 
 Edit `wrangler.jsonc` for a custom domain (`routes` block) — DNS and TLS
-are created automatically. See the kit guide for the full walkthrough.
+are created automatically.
+
+## Sync token
+
+The `SYNC_TOKEN` secret is the shop's access right: every device must
+present it to sync. Two ways to set it:
+
+- **Locally (works for any deployment):**
+  ```sh
+  cd sync-worker
+  npx wrangler secret put SYNC_TOKEN   # paste a long random string
+  ```
+- **Via GitHub Actions (deploy-on-push):** add a `SYNC_TOKEN`
+  *repository secret* (Settings → Secrets and variables → Actions) with
+  the same value — the deploy workflow applies it to the Worker after
+  every deploy. Repository secrets are encrypted and never readable or
+  logged, even in a public repo.
+
+Then paste the same value into **Settings → Multi-device sync** in the
+POS app on each device. Rotating it: set a new value, update every
+device; devices with the old token stop syncing (nothing is deleted).
+
+The full walkthrough — Cloudflare token permissions, access rights,
+Cloudflare Access, data-flow notes — ships as the Multi-Device Sync Kit
+(not in this public repo).
 
 ## API
 
