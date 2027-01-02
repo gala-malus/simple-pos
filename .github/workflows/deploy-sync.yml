@@ -6,6 +6,9 @@
 #       Account | Workers Scripts: Edit
 #       Zone  | DNS: Edit          (for the zone the custom domain lives in)
 #   CLOUDFLARE_ACCOUNT_ID — your Cloudflare account id
+#   SYNC_TOKEN            — the shop's sync access right (any long random
+#       string). Applied to the Worker on every deploy; paste the same
+#       value into Settings > Multi-device sync on each device.
 name: Deploy sync server
 on:
   push:
@@ -36,9 +39,11 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-      - name: Publish access token
+      - name: Apply sync token
         if: success()
-        run: |
-          echo "Deployed. Set the sync token (once) with:"
-          echo "  npx wrangler secret put SYNC_TOKEN --config sync-worker/wrangler.jsonc"
-          echo "Then paste the same token into Settings > Multi-device sync on every device."
+        run: echo "$SYNC_TOKEN" | npx wrangler secret put SYNC_TOKEN
+        working-directory: sync-worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          SYNC_TOKEN: ${{ secrets.SYNC_TOKEN }}
