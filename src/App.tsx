@@ -392,6 +392,10 @@ export default function App() {
           total: saleTotal,
           itemsSummary: lineFields.itemsSummary,
           items: lines,
+          subtotal,
+          discountPercent,
+          couponAmount,
+          notes,
         },
         tone: "success",
       });

@@ -1,4 +1,5 @@
 import { Button } from "@goodwork/ui/components/button";
+import { FormActions } from "@goodwork/ui/components/form";
 import { Overlay } from "@goodwork/ui/components/overlay";
 import { Row } from "@goodwork/ui/components/row";
 import { Stack } from "@goodwork/ui/components/stack";
@@ -97,20 +98,19 @@ export function SaleDetailDialog({
                 </Text>
               )}
             </Stack>
-            {sale.subtotal != null &&
-            (sale.discountPercent ?? 0) > 0 ? (
-              <Row justify="between" align="center" gap={3}>
-                <Text size="sm" tone="muted">
+            {(sale.discountPercent ?? 0) > 0 && sale.subtotal != null ? (
+              <Row justify="between" align="baseline" gap={3}>
+                <Text size="sm" tone="muted" weight="medium">
                   Discount ({String(sale.discountPercent)}%)
                 </Text>
                 <Text size="sm" font="mono" tone="muted">
-                  −{formatMoney((sale.subtotal * (sale.discountPercent ?? 0)) / 100, currency)}
+                  −{formatMoney(((sale.subtotal * (sale.discountPercent ?? 0)) / 100), currency)}
                 </Text>
               </Row>
             ) : null}
             {(sale.couponAmount ?? 0) > 0 ? (
-              <Row justify="between" align="center" gap={3}>
-                <Text size="sm" tone="muted">
+              <Row justify="between" align="baseline" gap={3}>
+                <Text size="sm" tone="muted" weight="medium">
                   Coupon
                 </Text>
                 <Text size="sm" font="mono" tone="muted">
@@ -119,11 +119,25 @@ export function SaleDetailDialog({
               </Row>
             ) : null}
             {sale.notes ? (
-              <Text size="xs" tone="muted">
-                Notes: {sale.notes}
-              </Text>
+              <Stack
+                gap={1}
+                pad={3}
+                className="border-border-muted bg-sunken rounded-lg border"
+              >
+                <Text as="span" size="xs" weight="medium" tone="muted">
+                  Notes
+                </Text>
+                <Text as="span" size="sm">
+                  {sale.notes}
+                </Text>
+              </Stack>
             ) : null}
-            <Row justify="between" align="center" gap={3}>
+            <Row
+              justify="between"
+              align="baseline"
+              gap={3}
+              className="border-border-muted border-t pt-3"
+            >
               <Text size="sm" weight="semibold">
                 Total ({sale.itemCount}{" "}
                 {sale.itemCount === 1 ? "item" : "items"})
@@ -137,7 +151,7 @@ export function SaleDetailDialog({
       }
       actions={
         sale ? (
-          <div className="flex flex-wrap items-center justify-end gap-2">
+          <FormActions justify="end" gap={2}>
             <Button
               type="button"
               variant="outline"
@@ -165,7 +179,7 @@ export function SaleDetailDialog({
             >
               Done
             </Button>
-          </div>
+          </FormActions>
         ) : null
       }
     />
