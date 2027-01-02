@@ -3,6 +3,7 @@ export interface ReceiptSale {
   items: Array<{ qty: number; name: string; price: number; optionDescription?: string }>;
   total: number;
   orderNumber?: number;
+  deviceTag?: string;
   id?: string;
   cashier?: string;
   createdAt?: string;

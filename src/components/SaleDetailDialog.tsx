@@ -7,7 +7,7 @@ import { Text } from "@goodwork/ui/components/text";
 import { Eye, Printer, QrCode } from "lucide-react";
 
 import type { Sale } from "../pos-core.js";
-import { formatMoney } from "../pos-logic";
+import { formatMoney, formatOrderNumber } from "../pos-logic";
 
 export interface SaleDetailDialogProps {
   sale: Sale | null;
@@ -44,7 +44,7 @@ export function SaleDetailDialog({
       }}
       title={
         sale
-          ? `Sale #${String(sale.orderNumber)}`
+          ? `Sale #${formatOrderNumber(sale)}`
           : "Sale details"
       }
       description={

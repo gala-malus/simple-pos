@@ -86,11 +86,11 @@ describe("POS core logic", () => {
     assert.equal(lines.length, 2);
     assert.equal(
       lines[0],
-      "Order #,Date,Time,Cashier,Items,Item Count,Total"
+      "Order #,Date,Time,Cashier,Items,Item Count,Total,Device"
     );
     assert.ok(lines[1].includes('"James ""JT"" Tang"'));
     assert.ok(lines[1].includes('"2x Espresso, 1x Croissant"'));
-    assert.ok(lines[1].endsWith(",3,11.25"));
+    assert.ok(lines[1].endsWith(",3,11.25,"));
     assert.equal(
       buildExportFilename(new Date(2026, 11, 19)),
       "pos-sales-2026-12-19.csv"

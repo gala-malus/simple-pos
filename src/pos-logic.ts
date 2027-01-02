@@ -3,6 +3,8 @@ import type { AppRecord } from "@goodwork/app-contract/types";
 import {
   CUSTOM_CURRENCY_CODE,
   DEFAULT_CURRENCY,
+  deviceTagFromId,
+  formatOrderNumber,
   formatCurrencyAmount,
   normalizeCustomCurrency,
   makeOrderLineKey,
@@ -52,6 +54,8 @@ export {
   formatSaleDateParts,
   getCurrencyInfo,
   getEffectiveUnitPrice,
+  deviceTagFromId,
+  formatOrderNumber,
   getMoveAnchor,
   getNextOrderNumber,
   getOrderLineKey,
@@ -323,9 +327,15 @@ export function parseSales(
         : undefined;
     const notes =
       typeof record.value.notes === "string" ? record.value.notes : undefined;
+    const rawDeviceTag = (record.value as { deviceTag?: unknown }).deviceTag;
+    const deviceTag =
+      typeof rawDeviceTag === "string" && rawDeviceTag.trim() !== ""
+        ? rawDeviceTag.trim()
+        : undefined;
     result.push({
       cashier,
       createdAt,
+      deviceTag,
       id: record.id,
       itemCount,
       items: parseOrderLinesJson(itemsJson),

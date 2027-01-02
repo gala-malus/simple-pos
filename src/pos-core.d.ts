@@ -36,6 +36,7 @@ export interface OrderLine {
 export interface Sale {
   id: string;
   orderNumber: number;
+  deviceTag?: string;
   createdAt: string;
   cashier: string;
   itemCount: number;
@@ -135,6 +136,8 @@ export function buildSaleLineFields(lines: readonly OrderLine[]): {
   total: number;
 };
 export function getNextOrderNumber(sales: readonly Sale[]): number;
+export function deviceTagFromId(deviceId: string): string;
+export function formatOrderNumber(sale: Pick<Sale, "orderNumber" | "deviceTag"> & { id?: string }): string;
 export function getMoveAnchor(
   ids: readonly string[],
   index: number,

@@ -1,7 +1,12 @@
 import { Overlay } from "@goodwork/ui/components/overlay";
 import { Progress } from "@goodwork/ui/components/progress";
 import { FormActions } from "@goodwork/ui/components/form";
-import { useApp, useCollection, useSurfaceColor } from "@goodwork/app-sdk";
+import {
+  getDeviceId,
+  useApp,
+  useCollection,
+  useSurfaceColor,
+} from "@goodwork/app-sdk";
 import type { BackupFile } from "@goodwork/app-sdk";
 import "./theme.css";
 import { AppFrame } from "@goodwork/ui/components/app-frame";
@@ -38,7 +43,9 @@ import {
   CUSTOM_CURRENCY_CODE,
   applyOrderAdjustments,
   calculateItemCount,
+  deviceTagFromId,
   formatMoney,
+  formatOrderNumber,
   getMoveAnchor,
   getNextOrderNumber,
   makeOrderLineKey,
@@ -122,7 +129,7 @@ function printSaleReceipt(
 ) {
   const html = buildReceiptHtml(sale, { shopName, logoDataUrl, currency });
   const ok = printReceiptHtml(html);
-  toast(ok ? `Receipt for order ${sale.orderNumber ?? ""} sent to printer.` : "Could not open the print dialog.", ok ? "success" : "error");
+  toast(ok ? `Receipt for order #${formatOrderNumber(sale)} sent to printer.` : "Could not open the print dialog.", ok ? "success" : "error");
 }
 
 function Toaster() {
@@ -250,6 +257,7 @@ export default function App() {
     message: string;
     sale?: {
       orderNumber: number;
+      deviceTag?: string;
       total: number;
       itemCount: number;
     };
@@ -349,6 +357,8 @@ export default function App() {
       return;
     }
     const orderNumber = getNextOrderNumber(sales);
+    const deviceTag = deviceTagFromId(getDeviceId());
+    const orderLabel = formatOrderNumber({ orderNumber, deviceTag });
     const lineFields = buildSaleLineFields(lines);
     const subtotal = lineFields.total;
     const discountPercent = Math.min(
@@ -370,6 +380,7 @@ export default function App() {
       await salesCollection.put(saleId, {
         cashier: app.user.name || "Cashier",
         createdAt: new Date().toISOString(),
+        deviceTag: deviceTagFromId(getDeviceId()),
         orderNumber,
         subtotal,
         discountPercent,
@@ -382,10 +393,11 @@ export default function App() {
       });
       setQuantities({});
       setOrderFeedback({
-        message: `Sale #${String(orderNumber)} recorded — ${formatMoney(saleTotal, registerSettings.currency)}.`,
+        message: `Sale #${orderLabel} recorded — ${formatMoney(saleTotal, registerSettings.currency)}.`,
         sale: {
           id: saleId,
           orderNumber,
+          deviceTag,
           createdAt: new Date().toISOString(),
           cashier: app.user.name || "Cashier",
           itemCount: lineFields.itemCount,
@@ -994,6 +1006,7 @@ export default function App() {
         amount={qrTargetSale.total}
         itemCount={qrTargetSale.itemCount}
         orderNumber={qrTargetSale.orderNumber}
+        deviceTag={qrTargetSale.deviceTag}
         onOpenSettings={() => setQrTargetSale(null)}
       />
     ) : null}
