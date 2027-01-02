@@ -402,6 +402,36 @@ export function getNextOrderNumber(sales) {
   return maxNumber + 1;
 }
 
+// Human-readable device tag derived from the device id: stable, 4 chars,
+// ambiguity-free alphabet (no I/L/O/0/1). Two devices never share a tag in
+// practice, so per-device order numbers stay globally distinguishable.
+export function deviceTagFromId(deviceId) {
+  const raw = String(deviceId ?? "");
+  if (raw === "") return "";
+  let hash = 0;
+  for (let i = 0; i < raw.length; i += 1) {
+    hash = (hash * 31 + raw.charCodeAt(i)) >>> 0;
+  }
+  const alphabet = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+  let tag = "";
+  for (let i = 0; i < 4; i += 1) {
+    tag += alphabet[hash % alphabet.length];
+    hash = Math.floor(hash / alphabet.length);
+  }
+  return tag;
+}
+
+// Order label for display: "KX7Q-42" when the sale carries a device tag,
+// plain "42" for legacy sales, and the sale id as a last resort.
+export function formatOrderNumber(sale) {
+  const num = sale?.orderNumber;
+  if (num === null || num === undefined || num === "") {
+    return String(sale?.id ?? "");
+  }
+  const tag = sale?.deviceTag ? String(sale.deviceTag) : "";
+  return tag !== "" ? `${tag}-${String(num)}` : String(num);
+}
+
 export function getMoveAnchor(ids, index, direction) {
   if (index < 0 || index >= ids.length) {
     return { afterId: null, moved: false };
@@ -469,6 +499,7 @@ export function buildSalesCsv(sales) {
     "Items",
     "Item Count",
     "Total",
+    "Device",
   ];
   const rows = sales.map((sale) => {
     const parts = formatSaleDateParts(sale.createdAt);
@@ -480,6 +511,7 @@ export function buildSalesCsv(sales) {
       sale.itemsSummary,
       sale.itemCount,
       sale.total.toFixed(2),
+      sale.deviceTag ?? "",
     ]
       .map(escapeCsvCell)
       .join(",");
@@ -893,6 +925,7 @@ const SALE_QTY_HEADERS = new Set([
   "count",
   "units",
 ]);
+const SALE_DEVICE_HEADERS = new Set(["device", "device tag", "terminal"]);
 const SALE_TOTAL_HEADERS = new Set([
   "total",
   "amount",
@@ -1083,6 +1116,9 @@ export function parseSalesCsv(
   let itemsIdx = firstNormalized.findIndex((c) => SALE_ITEMS_HEADERS.has(c));
   let qtyIdx = firstNormalized.findIndex((c) => SALE_QTY_HEADERS.has(c));
   let totalIdx = firstNormalized.findIndex((c) => SALE_TOTAL_HEADERS.has(c));
+  const deviceIdx = firstNormalized.findIndex((c) =>
+    SALE_DEVICE_HEADERS.has(c)
+  );
 
   const hasHeader =
     orderIdx !== -1 ||
@@ -1145,8 +1181,17 @@ export function parseSalesCsv(
             .trim()
             .replace(/^#/, "")
         : "";
+    // Order cell may carry a device tag ("KX7Q-42") from a multi-device
+    // export; split it so number stays numeric and the tag survives.
+    let parsedDeviceTag = deviceIdx >= 0 ? String(cells[deviceIdx] ?? "").trim().toUpperCase() : "";
+    let rawOrderCell = rawOrder;
+    if (parsedDeviceTag === "" && /^[A-Z0-9]{2,6}-\d+$/.test(rawOrder)) {
+      const sep = rawOrder.indexOf("-");
+      parsedDeviceTag = rawOrder.slice(0, sep);
+      rawOrderCell = rawOrder.slice(sep + 1);
+    }
     const parsedOrderNum =
-      rawOrder !== "" && /^\d+$/.test(rawOrder) ? Number(rawOrder) : null;
+      rawOrderCell !== "" && /^\d+$/.test(rawOrderCell) ? Number(rawOrderCell) : null;
 
     const rawQty = qtyIdx >= 0 ? String(cells[qtyIdx] ?? "").trim() : "";
     const parsedQty =
@@ -1168,6 +1213,7 @@ export function parseSalesCsv(
     sales.push({
       cashier,
       createdAt,
+      deviceTag: parsedDeviceTag !== "" ? parsedDeviceTag : undefined,
       itemCount: parsedQty,
       items: lines,
       itemsJson: JSON.stringify(lines),

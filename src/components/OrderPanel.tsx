@@ -37,6 +37,7 @@ import {
   filterProductsByCategory,
   formatMoney,
   formatOrderLineLabel,
+  formatOrderNumber,
   getEffectiveUnitPrice,
   getOrderLineKey,
   hasActiveOptions,
@@ -640,7 +641,7 @@ export function OrderPanel({
                 variant="ghost"
                 size="icon-sm"
                 className="text-app-accent"
-                aria-label={`Print receipt for sale #${String(feedback.sale.orderNumber)}`}
+                aria-label={`Print receipt for sale #${formatOrderNumber(feedback.sale)}`}
                 title="Print receipt"
                 onClick={(event: unknown) => {
                   (event as { stopPropagation: () => void }).stopPropagation();
@@ -657,7 +658,7 @@ export function OrderPanel({
                 variant="ghost"
                 size="icon-sm"
                 className="text-app-accent"
-                aria-label={`Show payment code for sale #${String(feedback.sale.orderNumber)}`}
+                aria-label={`Show payment code for sale #${formatOrderNumber(feedback.sale)}`}
                 title="Payment code"
                 onClick={(event: unknown) => {
                   (event as { stopPropagation: () => void }).stopPropagation();
@@ -940,7 +941,7 @@ export function OrderPanel({
                       variant="ghost"
                       size="icon-sm"
                       className="text-app-accent"
-                      aria-label={`Print receipt for sale #${String(feedback.sale.orderNumber)}`}
+                      aria-label={`Print receipt for sale #${formatOrderNumber(feedback.sale)}`}
                       title="Print receipt"
                       onClick={(event: unknown) => {
                         (event as { stopPropagation: () => void }).stopPropagation();
@@ -957,7 +958,7 @@ export function OrderPanel({
                       variant="ghost"
                       size="icon-sm"
                       className="text-app-accent"
-                      aria-label={`Show payment code for sale #${String(feedback.sale.orderNumber)}`}
+                      aria-label={`Show payment code for sale #${formatOrderNumber(feedback.sale)}`}
                       title="Payment code"
                       onClick={(event: unknown) => {
                         (event as { stopPropagation: () => void }).stopPropagation();

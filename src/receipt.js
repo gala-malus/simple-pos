@@ -98,12 +98,17 @@ export function buildReceiptHtml(sale, options) {
     created.getFullYear() + "-" + pad(created.getMonth() + 1) + "-" + pad(created.getDate());
   const timeText = pad(created.getHours()) + ":" + pad(created.getMinutes());
   const totalLabel = currency !== "" ? "Total (" + esc(currency) + ")" : "Total";
+  // Order label: device-tagged ("KX7Q-42") when the sale carries a tag,
+  // plain order number for legacy sales, sale id as last resort.
+  const orderLabel = sale.deviceTag
+    ? sale.deviceTag + "-" + String(sale.orderNumber ?? sale.id ?? "")
+    : String(sale.orderNumber || sale.id || "");
 
   return `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Receipt ${esc(String(sale.orderNumber || sale.id || ""))}</title>
+<title>Receipt ${esc(orderLabel)}</title>
 <style>
   :root { --fg: #111; --accent: #333; --muted: #555; }
   * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -129,7 +134,7 @@ export function buildReceiptHtml(sale, options) {
   <div class="center">
     ${logoTag}
     <div class="shop">${esc(shopName)}</div>
-    <div class="meta">Order ${esc(String(sale.orderNumber || sale.id || ""))} · ${dateText} ${timeText}<br>Cashier: ${esc(sale.cashier || "")}</div>
+    <div class="meta">Order ${esc(orderLabel)} · ${dateText} ${timeText}<br>Cashier: ${esc(sale.cashier || "")}</div>
   </div>
   <div class="rule"></div>
   <table>${rows}</table>

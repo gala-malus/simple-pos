@@ -19,6 +19,7 @@ interface FpsQrDialogProps {
   amount: number;
   itemCount: number;
   orderNumber?: number;
+  deviceTag?: string;
   canCompleteSale?: boolean;
   submitting?: boolean;
   onCompleteSale?: () => void;
@@ -33,6 +34,7 @@ export function FpsQrDialog({
   amount,
   itemCount,
   orderNumber,
+  deviceTag,
   canCompleteSale = false,
   submitting = false,
   onCompleteSale,
@@ -93,7 +95,7 @@ export function FpsQrDialog({
 
   const title =
     orderNumber !== undefined
-      ? `FPS QR Code · Sale #${String(orderNumber)}`
+      ? `FPS QR Code · Sale #${deviceTag ? `${deviceTag}-${orderNumber}` : String(orderNumber)}`
       : "FPS QR Code";
 
   return (

@@ -27,6 +27,7 @@ import {
   calculateOrderTotal,
   formatMoney,
   formatOrderLineLabel,
+  formatOrderNumber,
   formatSaleDateParts,
   getOrderLineKey,
   hasActiveOptions,
@@ -286,7 +287,7 @@ export function HistoryPanel({
       await onUpdateSale(editingSale.id, editLines);
       const updatedTotal = calculateOrderTotal(editLines);
       setStatusNotice({
-        message: `Sale #${String(editingSale.orderNumber)} updated — ${formatMoney(updatedTotal, currency)}.`,
+        message: `Sale #${formatOrderNumber(editingSale)} updated — ${formatMoney(updatedTotal, currency)}.`,
         tone: "success",
       });
       setEditingSale(null);
@@ -314,11 +315,10 @@ export function HistoryPanel({
     setDeletingOne(true);
     setDeleteError(null);
     try {
-      const orderNum = deletingSale.orderNumber;
       await onDeleteSale(deletingSale.id);
       setDeletingSale(null);
       setStatusNotice({
-        message: `Sale #${String(orderNum)} deleted.`,
+        message: `Sale #${formatOrderNumber(deletingSale)} deleted.`,
         tone: "success",
       });
     } catch (error) {
@@ -512,7 +512,7 @@ export function HistoryPanel({
                   <tr
                     key={sale.id}
                     tabIndex={0}
-                    aria-label={`View payment code for sale #${String(sale.orderNumber)}`}
+                    aria-label={`View payment code for sale #${formatOrderNumber(sale)}`}
                     className="hover:bg-accent/50 cursor-pointer transition-colors"
                     onClick={() => onOpenSale(sale)}
                     onKeyDown={(event) => {
@@ -524,7 +524,7 @@ export function HistoryPanel({
                   >
                     <td className="px-3 py-2.5 align-top whitespace-nowrap">
                       <Text as="span" size="sm" font="mono" weight="medium">
-                        #{sale.orderNumber}
+                        #{formatOrderNumber(sale)}
                       </Text>
                     </td>
                     <td className="px-3 py-2.5 align-top whitespace-nowrap">
@@ -556,7 +556,7 @@ export function HistoryPanel({
                         <Button
                           variant="ghost"
                           size="icon-sm"
-                          aria-label={`Print receipt #${String(sale.orderNumber)}`}
+                          aria-label={`Print receipt #${formatOrderNumber(sale)}`}
                           onClick={() => onPrintReceipt(sale)}
                           icon={<Printer className="size-3.5" />}
                         />
@@ -564,7 +564,7 @@ export function HistoryPanel({
                           variant="ghost"
                           size="icon-sm"
                           disabled={!canWrite || clearingAll}
-                          aria-label={`Edit sale #${String(sale.orderNumber)}`}
+                          aria-label={`Edit sale #${formatOrderNumber(sale)}`}
                           onClick={() => openEditDialog(sale)}
                           icon={<Pencil className="size-3.5" />}
                         />
@@ -572,7 +572,7 @@ export function HistoryPanel({
                           variant="ghost"
                           size="icon-sm"
                           disabled={!canWrite || clearingAll}
-                          aria-label={`Delete sale #${String(sale.orderNumber)}`}
+                          aria-label={`Delete sale #${formatOrderNumber(sale)}`}
                           onClick={() => openDeleteDialog(sale)}
                           icon={<Trash2 className="size-3.5" />}
                         />
@@ -765,7 +765,7 @@ export function HistoryPanel({
         }}
         title={
           editingSale
-            ? `Edit sale #${String(editingSale.orderNumber)}`
+            ? `Edit sale #${formatOrderNumber(editingSale)}`
             : "Edit sale"
         }
         description="Adjust quantities or add items from the catalog. The order total updates automatically."
@@ -1007,7 +1007,7 @@ export function HistoryPanel({
         }}
         title={
           deletingSale
-            ? `Delete sale #${String(deletingSale.orderNumber)}?`
+            ? `Delete sale #${formatOrderNumber(deletingSale)}?`
             : "Delete sale?"
         }
         description={
