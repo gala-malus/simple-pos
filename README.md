@@ -7,6 +7,16 @@ Built with React, TypeScript, Vite, and Tailwind CSS.
 
 All data stays in your browser (localStorage) — zero backend, zero accounts.
 
+## Multi-device sync (optional, self-hosted)
+
+Simple POS has no server of its own and needs none. If you *want* your
+registers to share journals, the separate
+[simple-pos-sync](https://github.com/gala-malus/simple-pos-sync) repo
+ships a sync server you deploy to **your own** Cloudflare account
+(Worker + Durable Objects, one command, free tier works). Sync stays off
+until you enable it in Settings — the app works fully offline without
+it, and there is no hosted variant.
+
 ## Analytics (hosted demo only)
 
 The hosted demo at https://pos.cideworks.com/ sends a small set of **anonymous**
