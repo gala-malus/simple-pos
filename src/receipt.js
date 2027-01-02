@@ -43,16 +43,43 @@ export function buildReceiptHtml(sale, options) {
     .join("");
 
   const total = (sale.total || 0).toFixed(2);
-  // Discount/coupon adjustment row: shown whenever a stored subtotal differs
-  // from the charged total (percentage discount, coupon, or both).
-  const adjustment =
-    typeof sale.subtotal === "number"
-      ? Math.round(((sale.subtotal - (sale.total || 0)) + Number.EPSILON) * 100) / 100
+  // Discount and coupon shown as separate rows. The percentage discount is
+  // computed from the stored subtotal; the coupon row absorbs whatever the
+  // rounding leaves so both lines always reconcile with the charged total.
+  const hasSubtotal =
+    typeof sale.subtotal === "number" &&
+    sale.subtotal - (sale.total || 0) > 0;
+  const discountPct =
+    hasSubtotal && sale.discountPercent > 0
+      ? Math.round(
+          ((sale.subtotal * sale.discountPercent) / 100 + Number.EPSILON) * 100
+        ) / 100
       : 0;
-  const adjustmentRow =
-    sale.subtotal != null && adjustment > 0
-      ? '<tr class="adj"><td>Discount/coupon</td><td class="amt">-' +
-        adjustment.toFixed(2) +
+  const coupon =
+    hasSubtotal && sale.couponAmount > 0
+      ? Math.max(
+          0,
+          Math.round(
+            (sale.subtotal -
+              discountPct -
+              (sale.total || 0) +
+              Number.EPSILON) *
+              100
+          ) / 100
+        )
+      : 0;
+  const discountRow =
+    discountPct > 0
+      ? '<tr class="adj"><td>Discount (' +
+        esc(String(sale.discountPercent)) +
+        '%)</td><td class="amt">-' +
+        discountPct.toFixed(2) +
+        "</td></tr>"
+      : "";
+  const couponRow =
+    coupon > 0
+      ? '<tr class="adj"><td>Coupon</td><td class="amt">-' +
+        coupon.toFixed(2) +
         "</td></tr>"
       : "";
   const notesText = (sale.notes || "").trim();
@@ -108,7 +135,7 @@ export function buildReceiptHtml(sale, options) {
   <table>${rows}</table>
   <div class="rule"></div>
   ${notesHtml}
-  <table>${adjustmentRow}<tr class="total-row"><td>${totalLabel}</td><td class="amt">${total}</td></tr></table>
+  <table>${discountRow}${couponRow}<tr class="total-row"><td>${totalLabel}</td><td class="amt">${total}</td></tr></table>
   <div class="rule"></div>
   <div class="center footer">${esc(footer)}${footer ? "<br>" : ""}Thank you — see you again!</div>
 </body>

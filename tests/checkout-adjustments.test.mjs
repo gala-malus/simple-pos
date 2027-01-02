@@ -70,9 +70,13 @@ test("receipt shows adjustment row and notes only when present", () => {
     },
     { currency: "HKD" }
   );
-  assert.ok(discounted.includes("Discount/coupon"));
-  // 11.25 subtotal − 8.88 total = 2.37 total adjustment.
-  assert.ok(discounted.includes("-2.37"));
+  // Discount and coupon are separate receipt lines that reconcile with the
+  // charged total: 11.25 − 10% (1.13) − coupon (1.24) = 8.88.
+  assert.ok(discounted.includes("Discount (10%)"));
+  assert.ok(discounted.includes("-1.13"));
+  assert.ok(discounted.includes("Coupon"));
+  assert.ok(discounted.includes("-1.24"));
+  assert.ok(!discounted.includes("Discount/coupon"));
   assert.ok(discounted.includes("Notes: No sugar"));
   // Total line shows the adjusted total (11.25 → −10% → −1.25 coupon = 8.88).
   assert.ok(discounted.includes(">8.88</td>"));
