@@ -1,8 +1,10 @@
 import type { AppRecord } from "@goodwork/app-contract/types";
 
 import {
+  CUSTOM_CURRENCY_CODE,
   DEFAULT_CURRENCY,
   formatCurrencyAmount,
+  normalizeCustomCurrency,
   makeOrderLineKey,
   normalizeCategoryName,
   normalizeCurrencyCode,
@@ -10,15 +12,25 @@ import {
   parseProductOptionsJson,
   roundMoney,
 } from "./pos-core.js";
-import type { Category, OrderLine, Product, Sale } from "./pos-core.js";
+import type {
+  Category,
+  CustomCurrency,
+  OrderLine,
+  Product,
+  Sale,
+} from "./pos-core.js";
 import { DEFAULT_STYLING, normalizeStyling } from "./styling-core.js";
 import type { StylingSettings } from "./styling-core.js";
 
 export {
   ALL_CATEGORIES,
+  CUSTOM_CURRENCY_CODE,
   DEFAULT_CURRENCY,
   SUPPORTED_CURRENCIES,
   UNCATEGORIZED,
+  buildCustomCurrencyInfo,
+  normalizeCustomCurrency,
+  registerCustomCurrency,
   addProductToOrderLines,
   buildExportFilename,
   buildMenuCsv,
@@ -80,8 +92,11 @@ export interface PaymentSettings {
   fpsId: string;
 }
 
+export type { CustomCurrency } from "./pos-core.js";
+
 export interface RegisterSettings {
   currency: string;
+  customCurrency: CustomCurrency | null;
   hideAllCategory: boolean;
 }
 
@@ -110,11 +125,19 @@ export function parseRegisterSettings(
   const entry =
     records.find((record) => record.id === PAYMENT_SETTINGS_ID) ?? records[0];
   if (!entry) {
-    return { currency: DEFAULT_CURRENCY, hideAllCategory: false };
+    return {
+      currency: DEFAULT_CURRENCY,
+      customCurrency: null,
+      hideAllCategory: false,
+    };
   }
   const currency = normalizeCurrencyCode(entry.value.currency);
+  const customCurrency =
+    currency === CUSTOM_CURRENCY_CODE
+      ? normalizeCustomCurrency(entry.value.customCurrency)
+      : null;
   const hideAllCategory = entry.value.hideAllCategory === true;
-  return { currency, hideAllCategory };
+  return { currency, customCurrency, hideAllCategory };
 }
 
 export function parseStylingSettings(
@@ -130,9 +153,10 @@ export function parseStylingSettings(
 
 export function formatMoney(
   amount: number,
-  currency: string = DEFAULT_CURRENCY
+  currency: string = DEFAULT_CURRENCY,
+  customCurrency: CustomCurrency | null = null
 ): string {
-  return formatCurrencyAmount(amount, currency);
+  return formatCurrencyAmount(amount, currency, customCurrency);
 }
 
 export function parseCategories(

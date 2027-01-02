@@ -4,7 +4,9 @@ import { exportAllData, importAllData } from "@goodwork/app-sdk";
 import { getBrandSlug } from "./brand.js";
 import { saveTextFile } from "./file-save";
 import { BRAND_LOGO_SRC } from "./logo-data";
+import { normalizeCustomCurrency } from "./pos-core.js";
 import { isValidLogoDataUrl, normalizeStyling } from "./styling-core.js";
+import type { CustomCurrency } from "./pos-core.js";
 import type { StylingSettings } from "./styling-core.js";
 
 export const LAST_BACKUP_KEY = "simple-pos-last-backup-at";
@@ -143,6 +145,7 @@ export async function readSettingsFile(file: File): Promise<BackupFile> {
 
 export function settingsSummary(backup: BackupFile): {
   currency: string | null;
+  customCurrency: CustomCurrency | null;
   fpsEnabled: boolean | null;
   brandName: string | null;
   styling: StylingSettings | null;
@@ -152,6 +155,7 @@ export function settingsSummary(backup: BackupFile): {
     settingsRecords.find((r) => r?.id === "payment") ?? settingsRecords[0];
   const value = (paymentEntry?.value ?? {}) as {
     currency?: unknown;
+    customCurrency?: unknown;
     fpsEnabled?: unknown;
   };
   const stylingRecords = backup.collections?.styling ?? [];
@@ -160,6 +164,7 @@ export function settingsSummary(backup: BackupFile): {
   const brand = (brandEntry?.value ?? {}) as { brandName?: unknown };
   return {
     currency: typeof value.currency === "string" ? value.currency : null,
+    customCurrency: normalizeCustomCurrency(value.customCurrency),
     fpsEnabled: typeof value.fpsEnabled === "boolean" ? value.fpsEnabled : null,
     brandName: typeof brand.brandName === "string" ? brand.brandName : null,
     styling:

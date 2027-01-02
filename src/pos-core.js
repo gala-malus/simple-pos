@@ -12,6 +12,7 @@ export const SUPPORTED_CURRENCIES = Object.freeze([
   { code: "TWD", decimals: 0, label: "TWD — New Taiwan Dollar (NT$)", symbol: "NT$" },
   { code: "SGD", decimals: 2, label: "SGD — Singapore Dollar (S$)", symbol: "S$" },
   { code: "AUD", decimals: 2, label: "AUD — Australian Dollar (A$)", symbol: "A$" },
+  { code: "NZD", decimals: 2, label: "NZD — New Zealand Dollar (NZ$)", symbol: "NZ$" },
   { code: "CAD", decimals: 2, label: "CAD — Canadian Dollar (CA$)", symbol: "CA$" },
   { code: "KRW", decimals: 0, label: "KRW — South Korean Won (₩)", symbol: "₩" },
   { code: "MYR", decimals: 2, label: "MYR — Malaysian Ringgit (RM)", symbol: "RM" },
@@ -22,20 +23,84 @@ const CURRENCY_BY_CODE = new Map(
   SUPPORTED_CURRENCIES.map((entry) => [entry.code, entry])
 );
 
+export const CUSTOM_CURRENCY_CODE = "CUSTOM";
+
+const CUSTOM_CODE_PATTERN = /^[A-Za-z0-9]{1,6}$/;
+
+// Validates { code, symbol, decimals } for a user-defined currency.
+// Returns null when the shape is unusable (missing/oversized code or symbol).
+export function normalizeCustomCurrency(value) {
+  if (typeof value !== "object" || value === null) {
+    return null;
+  }
+  const code = String(value.code ?? "").trim().toUpperCase();
+  const symbol = String(value.symbol ?? "").trim();
+  if (
+    code === "" ||
+    !CUSTOM_CODE_PATTERN.test(code) ||
+    symbol === "" ||
+    symbol.length > 8
+  ) {
+    return null;
+  }
+  const rawDecimals = Number(value.decimals);
+  const decimals = [0, 1, 2].includes(rawDecimals) ? rawDecimals : 2;
+  return { code, decimals, symbol };
+}
+
+// Registry for the app-wide custom currency. The currency travels through the
+// UI as a plain string code, so the custom definition is registered once from
+// the stored settings and every formatter can resolve it by code.
+let registeredCustomCurrency = null;
+
+export function registerCustomCurrency(custom) {
+  registeredCustomCurrency = normalizeCustomCurrency(custom);
+  return registeredCustomCurrency;
+}
+
+export function getCustomCurrency() {
+  return registeredCustomCurrency;
+}
+
+// Builds the CurrencyInfo for a custom currency definition (null if invalid).
+export function buildCustomCurrencyInfo(custom) {
+  const clean = normalizeCustomCurrency(custom);
+  if (!clean) {
+    return null;
+  }
+  return {
+    code: CUSTOM_CURRENCY_CODE,
+    customCode: clean.code,
+    decimals: clean.decimals,
+    label: `${clean.code} — Custom currency (${clean.symbol})`,
+    symbol: clean.symbol,
+  };
+}
+
 export function normalizeCurrencyCode(raw) {
   const code = String(raw ?? "").trim().toUpperCase();
-  return CURRENCY_BY_CODE.has(code) ? code : DEFAULT_CURRENCY;
+  return CURRENCY_BY_CODE.has(code) || code === CUSTOM_CURRENCY_CODE
+    ? code
+    : DEFAULT_CURRENCY;
 }
 
-export function getCurrencyInfo(currencyCode) {
-  return (
-    CURRENCY_BY_CODE.get(normalizeCurrencyCode(currencyCode)) ??
-    CURRENCY_BY_CODE.get(DEFAULT_CURRENCY)
-  );
+export function getCurrencyInfo(currencyCode, customCurrency = null) {
+  const code = normalizeCurrencyCode(currencyCode);
+  if (code === CUSTOM_CURRENCY_CODE) {
+    return (
+      buildCustomCurrencyInfo(customCurrency ?? registeredCustomCurrency) ??
+      CURRENCY_BY_CODE.get(DEFAULT_CURRENCY)
+    );
+  }
+  return CURRENCY_BY_CODE.get(code) ?? CURRENCY_BY_CODE.get(DEFAULT_CURRENCY);
 }
 
-export function formatCurrencyAmount(amount, currencyCode = DEFAULT_CURRENCY) {
-  const info = getCurrencyInfo(currencyCode);
+export function formatCurrencyAmount(
+  amount,
+  currencyCode = DEFAULT_CURRENCY,
+  customCurrency = null
+) {
+  const info = getCurrencyInfo(currencyCode, customCurrency);
   const safe = Number.isFinite(amount) ? roundMoney(amount) : 0;
   const formattedNumber = new Intl.NumberFormat(undefined, {
     maximumFractionDigits: info.decimals,

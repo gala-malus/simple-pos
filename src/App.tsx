@@ -35,6 +35,7 @@ import {
   STYLING_RECORD_ID,
   buildOrderLines,
   buildSaleLineFields,
+  CUSTOM_CURRENCY_CODE,
   calculateItemCount,
   formatMoney,
   getMoveAnchor,
@@ -46,6 +47,7 @@ import {
   parseRegisterSettings,
   parseSales,
   parseStylingSettings,
+  registerCustomCurrency,
   serializeProductOptions,
 } from "./pos-logic";
 import type {
@@ -192,6 +194,7 @@ export default function App() {
   const sales = parseSales(salesCollection.items);
   const paymentSettings = parsePaymentSettings(settingsCollection.items);
   const registerSettings = parseRegisterSettings(settingsCollection.items);
+  registerCustomCurrency(registerSettings.customCurrency);
   const stylingSettings = parseStylingSettings(stylingCollection.items);
 
   useSurfaceColor(stylingSettings.backgroundColor);
@@ -608,6 +611,7 @@ export default function App() {
   async function handleSavePaymentSettings(next: PaymentSettings) {
     await settingsCollection.put(PAYMENT_SETTINGS_ID, {
       currency: registerSettings.currency,
+      customCurrency: registerSettings.customCurrency,
       fpsEnabled: next.fpsEnabled,
       fpsId: next.fpsId.trim(),
       hideAllCategory: registerSettings.hideAllCategory,
@@ -617,6 +621,8 @@ export default function App() {
   async function handleSaveRegisterSettings(next: RegisterSettings) {
     await settingsCollection.put(PAYMENT_SETTINGS_ID, {
       currency: next.currency,
+      customCurrency:
+        next.currency === CUSTOM_CURRENCY_CODE ? next.customCurrency : null,
       fpsEnabled: paymentSettings.fpsEnabled,
       fpsId: paymentSettings.fpsId,
       hideAllCategory: next.hideAllCategory,

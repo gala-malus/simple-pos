@@ -37,10 +37,13 @@ import { toast } from "../toast";
 import { parseFpsIdentifier } from "../fps-qr.js";
 import { BRAND_LOGO_SRC } from "../logo-data";
 import {
+  CUSTOM_CURRENCY_CODE,
   SUPPORTED_CURRENCIES,
   formatMoney,
+  normalizeCustomCurrency,
 } from "../pos-logic";
 import type {
+  CustomCurrency,
   LogoMode,
   PaymentSettings,
   RegisterSettings,
@@ -135,9 +138,11 @@ async function compressLogoFileToDataUrl(file: File): Promise<string> {
 function StylingPreviewCard({
   styling,
   currency,
+  customCurrency = null,
 }: {
   styling: StylingSettings;
   currency: string;
+  customCurrency?: CustomCurrency | null;
 }) {
   const bg =
     normalizeHexColor(styling.backgroundColor) ||
@@ -221,7 +226,7 @@ function StylingPreviewCard({
             color: fg,
           }}
         >
-          Sample item · {formatMoney(6.5, currency)}
+          Sample item · {formatMoney(6.5, currency, customCurrency)}
         </Progress>
         <Progress
           kind="badge"
@@ -256,6 +261,15 @@ export function SettingsPanel({
 }: SettingsPanelProps) {
   // General / Display state
   const [currencyDraft, setCurrencyDraft] = useState(registerSettings.currency);
+  const [customCodeDraft, setCustomCodeDraft] = useState(
+    registerSettings.customCurrency?.code ?? ""
+  );
+  const [customSymbolDraft, setCustomSymbolDraft] = useState(
+    registerSettings.customCurrency?.symbol ?? ""
+  );
+  const [customDecimalsDraft, setCustomDecimalsDraft] = useState(
+    registerSettings.customCurrency?.decimals ?? 2
+  );
   const [hideAllDraft, setHideAllDraft] = useState(
     registerSettings.hideAllCategory
   );
@@ -384,8 +398,11 @@ export function SettingsPanel({
 
   useEffect(() => {
     setCurrencyDraft(registerSettings.currency);
+    setCustomCodeDraft(registerSettings.customCurrency?.code ?? "");
+    setCustomSymbolDraft(registerSettings.customCurrency?.symbol ?? "");
+    setCustomDecimalsDraft(registerSettings.customCurrency?.decimals ?? 2);
     setHideAllDraft(registerSettings.hideAllCategory);
-  }, [registerSettings.currency, registerSettings.hideAllCategory]);
+  }, [registerSettings.currency, registerSettings.customCurrency, registerSettings.hideAllCategory]);
 
   useEffect(() => {
     setFpsEnabled(paymentSettings.fpsEnabled);
@@ -410,8 +427,23 @@ export function SettingsPanel({
       ? parseFpsIdentifier(paymentSettings.fpsId)
       : null;
 
+  const isCustomDraft = currencyDraft === CUSTOM_CURRENCY_CODE;
+  const customDraft = {
+    code: customCodeDraft,
+    decimals: customDecimalsDraft,
+    symbol: customSymbolDraft,
+  };
+  const normalizedCustomDraft = normalizeCustomCurrency(customDraft);
+  const customDraftDirty =
+    isCustomDraft &&
+    (customCodeDraft !== (registerSettings.customCurrency?.code ?? "") ||
+      customSymbolDraft !== (registerSettings.customCurrency?.symbol ?? "") ||
+      customDecimalsDraft !==
+        (registerSettings.customCurrency?.decimals ?? 2));
+
   const isRegisterDirty =
     currencyDraft !== registerSettings.currency ||
+    customDraftDirty ||
     hideAllDraft !== registerSettings.hideAllCategory;
 
   const isPaymentDirty =
@@ -423,14 +455,23 @@ export function SettingsPanel({
       return;
     }
     setRegisterNotice(null);
+    if (isCustomDraft && normalizedCustomDraft === null) {
+      setRegisterNotice({
+        message:
+          "Enter a custom currency code (1–6 letters or numbers) and a symbol.",
+        tone: "error",
+      });
+      return;
+    }
     setSavingRegister(true);
     try {
       await onSaveRegisterSettings({
         currency: currencyDraft,
+        customCurrency: isCustomDraft ? normalizedCustomDraft : null,
         hideAllCategory: hideAllDraft,
       });
       setRegisterNotice({
-        message: `Display settings saved (${currencyDraft}${hideAllDraft ? ' · "All" category hidden' : ""}).`,
+        message: `Display settings saved (${isCustomDraft ? (normalizedCustomDraft?.code ?? "custom") : currencyDraft}${hideAllDraft ? ' · "All" category hidden' : ""}).`,
         tone: "success",
       });
     } catch (error) {
@@ -753,7 +794,7 @@ export function SettingsPanel({
             </Text>
           </Row>
           <Progress kind="badge" variant="secondary" size="sm">
-            {formatMoney(12.5, currencyDraft)}
+            {formatMoney(12.5, currencyDraft, isCustomDraft ? normalizedCustomDraft : null)}
           </Progress>
         </Row>
 
@@ -770,10 +811,16 @@ export function SettingsPanel({
                 control={(field) => (
                   <Choice
                     {...field}
-                    options={SUPPORTED_CURRENCIES.map((entry) => ({
-                      label: entry.label,
-                      value: entry.code,
-                    }))}
+                    options={[
+                      ...SUPPORTED_CURRENCIES.map((entry) => ({
+                        label: entry.label,
+                        value: entry.code,
+                      })),
+                      {
+                        label: "Custom currency…",
+                        value: CUSTOM_CURRENCY_CODE,
+                      },
+                    ]}
                     value={currencyDraft}
                     disabled={!canWrite || savingRegister}
                     onValueChange={(value) => {
@@ -785,6 +832,67 @@ export function SettingsPanel({
                   />
                 )}
               />
+
+              {isCustomDraft ? (
+                <Grid cols={{ base: 1, sm: 3 }} gap={3}>
+                  <Field
+                    label="Currency code"
+                    hint="1–6 letters or numbers."
+                    control={(field) => (
+                      <Input
+                        {...field}
+                        kind="text"
+                        placeholder="e.g. NZD"
+                        value={customCodeDraft}
+                        disabled={!canWrite || savingRegister}
+                        onChange={(event) => {
+                          setCustomCodeDraft(event.target.value);
+                          setRegisterNotice(null);
+                        }}
+                      />
+                    )}
+                  />
+                  <Field
+                    label="Symbol"
+                    hint="Up to 8 characters."
+                    control={(field) => (
+                      <Input
+                        {...field}
+                        kind="text"
+                        placeholder="e.g. NZ$"
+                        value={customSymbolDraft}
+                        disabled={!canWrite || savingRegister}
+                        onChange={(event) => {
+                          setCustomSymbolDraft(event.target.value);
+                          setRegisterNotice(null);
+                        }}
+                      />
+                    )}
+                  />
+                  <Field
+                    label="Decimals"
+                    hint="Digits after the separator."
+                    control={(field) => (
+                      <Choice
+                        {...field}
+                        options={[
+                          { label: "0", value: "0" },
+                          { label: "1", value: "1" },
+                          { label: "2", value: "2" },
+                        ]}
+                        value={String(customDecimalsDraft)}
+                        disabled={!canWrite || savingRegister}
+                        onValueChange={(value) => {
+                          if (value !== null) {
+                            setCustomDecimalsDraft(Number(value));
+                            setRegisterNotice(null);
+                          }
+                        }}
+                      />
+                    )}
+                  />
+                </Grid>
+              ) : null}
 
               <Row
                 justify="between"
@@ -865,7 +973,11 @@ export function SettingsPanel({
 
         </Row>
 
-        <StylingPreviewCard styling={draftStyling} currency={currencyDraft} />
+        <StylingPreviewCard
+          styling={draftStyling}
+          currency={currencyDraft}
+          customCurrency={isCustomDraft ? normalizedCustomDraft : null}
+        />
 
         <Row gap={2} align="center" wrap>
           {THEME_PRESETS.map((preset) => {
@@ -1408,6 +1520,7 @@ export function SettingsPanel({
                         <StylingPreviewCard
                           styling={s.styling}
                           currency={s.currency ?? currencyDraft}
+                          customCurrency={s.customCurrency}
                         />
                       ) : null}
                     </>

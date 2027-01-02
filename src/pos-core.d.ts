@@ -49,16 +49,32 @@ export interface CurrencyInfo {
   symbol: string;
   label: string;
   decimals: number;
+  customCode?: string;
+}
+
+export interface CustomCurrency {
+  code: string;
+  symbol: string;
+  decimals: number;
 }
 
 export const DEFAULT_CURRENCY: "USD";
+export const CUSTOM_CURRENCY_CODE: "CUSTOM";
 export const SUPPORTED_CURRENCIES: readonly CurrencyInfo[];
 
 export function normalizeCurrencyCode(raw: unknown): string;
-export function getCurrencyInfo(currencyCode?: string): CurrencyInfo;
+export function normalizeCustomCurrency(value: unknown): CustomCurrency | null;
+export function registerCustomCurrency(custom: unknown): CustomCurrency | null;
+export function getCustomCurrency(): CustomCurrency | null;
+export function buildCustomCurrencyInfo(custom: unknown): CurrencyInfo | null;
+export function getCurrencyInfo(
+  currencyCode?: string,
+  customCurrency?: unknown
+): CurrencyInfo;
 export function formatCurrencyAmount(
   amount: number,
-  currencyCode?: string
+  currencyCode?: string,
+  customCurrency?: unknown
 ): string;
 export function roundMoney(amount: number): number;
 export function parsePriceInput(raw: string): number | null;
